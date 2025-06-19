@@ -15,9 +15,22 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException, WebDriverException, StaleElementReferenceException
 
+# Import LLM fallback functions
+from job_list_LLM import fetch_html_content, extract_job_containers_from_html
+
+# OpenAI API Key for fallback LLM processing
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+
+# Import openai for link analysis
+try:
+    import openai
+except ImportError:
+    print("Warning: openai package not installed. LLM link analysis will not be available.")
+    openai = None
+
 def setup_driver():
     options = Options()
-    # options.add_argument("--headless")
+    options.add_argument("--headless")
     options.add_argument("--disable-gpu")
     options.add_argument("--no-sandbox")
     options.add_argument("--window-size=1920,1080")
@@ -95,9 +108,37 @@ def contains_job_signals(tag: Tag):
     if tag.name == 'li' and tag.get('class') and any('menu-item' in cls for cls in tag.get('class')):
         return False
 
+    # Skip search interfaces and filters
+    if tag.get('class') and any(cls in str(tag.get('class')).lower() for cls in ['search', 'filter', 'panel-search', 'search-bar', 'search-container']):
+        return False
+    
+    # Skip form elements and input containers
+    if tag.name in ['form', 'input', 'select', 'button']:
+        return False
+    
+    # Skip elements with form-related classes
+    if tag.get('class') and any(cls in str(tag.get('class')).lower() for cls in ['form', 'input', 'button', 'control']):
+        return False
+    
+    # Skip sidebar and navigation containers
+    if tag.get('class') and any(cls in str(tag.get('class')).lower() for cls in ['sidebar', 'side', 'left-sidebar', 'right-sidebar']):
+        return False
+    
+    # Skip script and style elements
+    if tag.name in ['script', 'style']:
+        return False
+    
+    # Skip elements that are clearly not job listings
+    if tag.get('id') and any(id_part in str(tag.get('id')).lower() for id_part in ['search', 'filter', 'panel', 'sidebar', 'menu', 'nav']):
+        return False
+
     # Enhanced table structure detection
     if tag.name in ['table', 'tr', 'td', 'th']:
         text = tag.get_text(separator=" ", strip=True).lower()
+        
+        # Skip if this looks like a search/filter table
+        if any(keyword in text for keyword in ['search', 'filter', 'keyword', 'location', 'category', 'select', 'option']):
+            return False
         
         # Check for job-related text patterns
         job_keywords = [
@@ -475,6 +516,11 @@ def contains_job_signals(tag: Tag):
 
     # Original complex job signal checks
     text = tag.get_text(separator=" ", strip=True).lower()
+    
+    # Skip if this looks like search/filter content
+    if any(keyword in text for keyword in ['search', 'filter', 'keyword', 'location', 'category', 'select', 'option', 'clear']):
+        return False
+    
     has_title = bool(tag.find(["h2", "h3", "h4", "a"], string=True))
     has_location = re.search(r"\b[a-zA-Z\s]+,\s+[A-Z]{2}\b", text)
     has_date = re.search(r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}, \d{4}", text)
@@ -536,14 +582,71 @@ def analyze_page_structure(soup):
     # Return the most common patterns
     return [pattern for pattern, count in sorted_patterns if count > 1]
 
+def has_no_job_listings(soup):
+    """
+    Check if the page indicates there are no job listings available.
+    
+    Args:
+        soup: BeautifulSoup object
+        
+    Returns:
+        bool: True if the page indicates no job listings
+    """
+    # Common "no positions" messages
+    no_job_messages = [
+        "no available positions",
+        "no positions available",
+        "no jobs available",
+        "no openings available",
+        "no current openings",
+        "no positions found",
+        "no jobs found",
+        "no openings found",
+        "there are no available positions",
+        "there are no positions available",
+        "there are no jobs available",
+        "there are no openings available"
+    ]
+    
+    # Check for these messages in the page text
+    page_text = soup.get_text().lower()
+    for message in no_job_messages:
+        if message in page_text:
+            return True
+    
+    # Check for specific elements that indicate no jobs
+    no_job_selectors = [
+        'div[id*="PositionNotFound"]',
+        'div[id*="NoPositions"]',
+        'div[id*="NoJobs"]',
+        'div[class*="no-positions"]',
+        'div[class*="no-jobs"]',
+        'div[class*="empty"]',
+        'div[class*="no-results"]'
+    ]
+    
+    for selector in no_job_selectors:
+        if soup.select(selector):
+            return True
+    
+    return False
+
 def find_best_job_container_structure(soup):
     """
     Find the best job container structure using multiple strategies.
     """
+    # First check if the page indicates no job listings
+    if has_no_job_listings(soup):
+        print("Page indicates no job listings available")
+        return []
+    
+    print("Searching for job containers...")
+    
     # First, analyze the page structure to find common repeating containers
     common_containers = analyze_page_structure(soup)
     
     if common_containers:
+        print(f"Found {len(common_containers)} common container patterns")
         # Get the most common container structure
         best_structure = common_containers[0]
         
@@ -555,7 +658,10 @@ def find_best_job_container_structure(soup):
                     job_containers.append(tag)
         
         if job_containers:
+            print(f"Found {len(job_containers)} job containers using common structure pattern")
             return job_containers
+    else:
+        print("No common container patterns found")
     
     # If no common containers found, try specific structures
     
@@ -563,6 +669,7 @@ def find_best_job_container_structure(soup):
     custom_components = soup.find_all('div', class_=lambda x: x and any(cls in str(x).lower() 
         for cls in ['current-openings-item', 'job-item', 'career-item', 'position-item']))
     if custom_components:
+        print(f"Found {len(custom_components)} custom job components")
         return custom_components
     
     # Check for table-based structures
@@ -576,6 +683,7 @@ def find_best_job_container_structure(soup):
                 job_tables.extend(job_rows)
     
     if job_tables:
+        print(f"Found {len(job_tables)} job table rows")
         return job_tables
     
     # Check for iframe content
@@ -590,24 +698,85 @@ def find_best_job_container_structure(soup):
     # If no specific structure found, use the original container detection
     container_scores = defaultdict(list)
     
+    print("Performing detailed job container search...")
+    elements_checked = 0
+    elements_with_job_signals = 0
+    
     for tag in soup.find_all(["div", "section", "article", "li", "table", "tr", "td"]):
         if not isinstance(tag, Tag) or not tag.get_text(strip=True):
             continue
+        
+        elements_checked += 1
         
         # Skip navigation menu items
         if tag.name == 'li' and tag.get('class') and any('menu-item' in cls for cls in tag.get('class')):
             continue
         
+        # Skip search and filter elements
+        if is_search_or_filter_element(tag):
+            continue
+        
         if contains_job_signals(tag):
+            elements_with_job_signals += 1
             structure = get_structure_signature(tag)
             container_scores[structure].append(tag)
     
+    print(f"Checked {elements_checked} elements, found {elements_with_job_signals} with job signals")
+    
     if not container_scores:
+        print("No job containers found")
         return []
     
     # Pick structure with most matches
     best_structure = max(container_scores.items(), key=lambda x: len(x[1]))
+    print(f"Selected job container structure with {len(best_structure[1])} matches")
     return best_structure[1]
+
+def is_search_or_filter_element(tag):
+    """
+    Check if an element is part of a search interface or filter system.
+    
+    Args:
+        tag: BeautifulSoup Tag object
+        
+    Returns:
+        bool: True if the element is part of search/filter interface
+    """
+    # Check for search-related classes
+    if tag.get('class'):
+        class_str = str(tag.get('class')).lower()
+        search_keywords = ['search', 'filter', 'panel-search', 'search-bar', 'search-container', 'form-group', 'control-label']
+        if any(keyword in class_str for keyword in search_keywords):
+            return True
+    
+    # Check for search-related IDs
+    if tag.get('id'):
+        id_str = str(tag.get('id')).lower()
+        search_id_keywords = ['search', 'filter', 'panel', 'keyword', 'location', 'category']
+        if any(keyword in id_str for keyword in search_id_keywords):
+            return True
+    
+    # Check for form elements
+    if tag.name in ['form', 'input', 'select', 'button', 'label']:
+        return True
+    
+    # Check for search-related text content
+    text = tag.get_text().lower()
+    search_text_keywords = ['search', 'filter', 'keyword', 'location', 'category', 'select', 'option', 'clear']
+    if any(keyword in text for keyword in search_text_keywords):
+        return True
+    
+    # Check for search-related attributes
+    if tag.get('placeholder'):
+        placeholder = tag.get('placeholder').lower()
+        if any(keyword in placeholder for keyword in ['search', 'keyword', 'filter']):
+            return True
+    
+    # Check for JavaScript postback patterns (common in ASP.NET search interfaces)
+    if tag.find('a', href=re.compile(r'javascript:__doPostBack')):
+        return True
+    
+    return False
 
 def get_structure_signature(tag):
     def describe(t):
@@ -649,10 +818,11 @@ def extract_job_details(tag):
     
     return details
 
-def save_html_results(domain, containers, filename="results/job_extracting_results.txt"):
+def save_html_results(domain, containers, filename="results/job_extracting_results.txt", base_url=None):
     with open(filename, "a", encoding="utf-8") as f:
         f.write(f"\n\n===== {domain.upper()} JOB LISTINGS ({len(containers)}) =====\n")
-        for tag in containers:
+        for i, tag in enumerate(containers, 1):
+            f.write(f"\nJob {i}:\n")
             if tag.name == 'div' and 'row' in tag.get('class', []):
                 # Handle iCIMS job board structure
                 job_details = extract_job_details(tag)
@@ -663,6 +833,21 @@ def save_html_results(domain, containers, filename="results/job_extracting_resul
                     f.write("Additional Fields:\n")
                     for field, value in job_details['additional_fields'].items():
                         f.write(f"  {field}: {value}\n")
+                
+                # Extract and save links from this job container
+                job_links = extract_job_links(tag, base_url)
+                if job_links:
+                    f.write(f"\nLinks found in Job {i}:\n")
+                    for j, link in enumerate(job_links, 1):
+                        f.write(f"  Link {j}:\n")
+                        f.write(f"    Type: {link['type']}\n")
+                        f.write(f"    Text: {link['text']}\n")
+                        f.write(f"    URL: {link['href']}\n")
+                    f.write(f"\nTotal links in Job {i}: {len(job_links)}\n")
+                    f.write(f"Link types: {', '.join(set(link['type'] for link in job_links))}\n")
+                else:
+                    f.write(f"\nNo links found in Job {i}\n")
+                
                 f.write("--- END OF JOB ---\n")
             elif tag.name == 'li' and tag.find('div', class_='title'):
                 # Handle simple list structure
@@ -671,9 +856,39 @@ def save_html_results(domain, containers, filename="results/job_extracting_resul
                     job_link = title_div.find('a')
                     f.write(f"Title: {job_link.get_text(strip=True)}\n")
                     f.write(f"Link: {job_link.get('href')}\n")
+                    
+                    # Extract and save links from this job container
+                    job_links = extract_job_links(tag, base_url)
+                    if job_links:
+                        f.write(f"\nLinks found in Job {i}:\n")
+                        for j, link in enumerate(job_links, 1):
+                            f.write(f"  Link {j}:\n")
+                            f.write(f"    Type: {link['type']}\n")
+                            f.write(f"    Text: {link['text']}\n")
+                            f.write(f"    URL: {link['href']}\n")
+                        f.write(f"\nTotal links in Job {i}: {len(job_links)}\n")
+                        f.write(f"Link types: {', '.join(set(link['type'] for link in job_links))}\n")
+                    else:
+                        f.write(f"\nNo links found in Job {i}\n")
+                    
                     f.write("--- END OF JOB ---\n")
             else:
                 f.write(str(tag))
+                
+                # Extract and save links from this job container
+                job_links = extract_job_links(tag, base_url)
+                if job_links:
+                    f.write(f"\nLinks found in Job {i}:\n")
+                    for j, link in enumerate(job_links, 1):
+                        f.write(f"  Link {j}:\n")
+                        f.write(f"    Type: {link['type']}\n")
+                        f.write(f"    Text: {link['text']}\n")
+                        f.write(f"    URL: {link['href']}\n")
+                    f.write(f"\nTotal links in Job {i}: {len(job_links)}\n")
+                    f.write(f"Link types: {', '.join(set(link['type'] for link in job_links))}\n")
+                else:
+                    f.write(f"\nNo links found in Job {i}\n")
+                
                 f.write("\n--- END OF JOB ---\n")
 
 def process_multiple_firms(excel_path, output_dir="results"):
@@ -743,6 +958,10 @@ def process_multiple_firms(excel_path, output_dir="results"):
                     driver.get(url)
                     wait_for_page_load(driver)
                     
+                    # Initialize job_blocks variable
+                    job_blocks = []
+                    iframe_job_blocks = []
+                    
                     # Enhanced iframe handling
                     iframe_selectors = [
                         "iframe#icims_content_iframe",
@@ -778,11 +997,30 @@ def process_multiple_firms(excel_path, output_dir="results"):
                             if iframe_job_blocks:
                                 f.write(f"\nFound {len(iframe_job_blocks)} job listings in iframe:\n\n")
                                 for i, block in enumerate(iframe_job_blocks, 1):
-                                    f.write(f"Job {i}:\n")
-                                    f.write(str(block))
-                                    f.write("\n" + "-" * 30 + "\n\n")
+                                    # Use the new postback handling function
+                                    success = process_job_container_with_postback_handling(block, driver, url, f, i)
+                                    if success:
+                                        print(f"iFrame Job {i} - Successfully extracted details via postback")
+                                    else:
+                                        print(f"iFrame Job {i} - Standard processing completed")
                                 successful_scrapes += 1
                                 break
+                            else:
+                                # Try LLM fallback for iframe content
+                                f.write("\nNo job listings found in iframe.\n")
+                                llm_job_blocks = try_llm_fallback(url, f)
+                                if llm_job_blocks:
+                                    f.write(f"\nLLM fallback found {len(llm_job_blocks)} job listings:\n\n")
+                                    for i, block in enumerate(llm_job_blocks, 1):
+                                        # Use the new postback handling function for LLM blocks
+                                        success = process_job_container_with_postback_handling(block, driver, url, f, i)
+                                        if success:
+                                            print(f"LLM Job {i} - Successfully extracted details via postback")
+                                        else:
+                                            print(f"LLM Job {i} - Standard processing completed")
+                                    successful_scrapes += 1
+                                    iframe_job_blocks = llm_job_blocks  # Update iframe_job_blocks for summary
+                                    break
                             
                             driver.switch_to.default_content()
                         except TimeoutException:
@@ -803,20 +1041,38 @@ def process_multiple_firms(excel_path, output_dir="results"):
                         if job_blocks:
                             f.write(f"\nFound {len(job_blocks)} job listings in main content:\n\n")
                             for i, block in enumerate(job_blocks, 1):
-                                f.write(f"Job {i}:\n")
-                                f.write(str(block))
-                                f.write("\n" + "-" * 30 + "\n\n")
+                                # Use the new postback handling function
+                                success = process_job_container_with_postback_handling(block, driver, url, f, i)
+                                if success:
+                                    print(f"Job {i} - Successfully extracted details via postback")
+                                else:
+                                    print(f"Job {i} - Standard processing completed")
                             successful_scrapes += 1
                         else:
                             f.write("\nNo job listings found.\n")
-                            failed_scrapes += 1
                             
-                            # Save debug HTML
-                            debug_path = os.path.join(batch_dir, f"{firm_name.replace(' ', '_')}_debug.html")
-                            with open(debug_path, "w", encoding="utf-8") as debug_file:
-                                debug_file.write(driver.page_source)
-                            f.write(f"\nDebug HTML saved to: {debug_path}\n")
-                    
+                            # Try LLM fallback if no job containers found
+                            llm_job_blocks = try_llm_fallback(url, f)
+                            if llm_job_blocks:
+                                f.write(f"\nLLM fallback found {len(llm_job_blocks)} job listings:\n\n")
+                                for i, block in enumerate(llm_job_blocks, 1):
+                                    # Use the new postback handling function for LLM blocks
+                                    success = process_job_container_with_postback_handling(block, driver, url, f, i)
+                                    if success:
+                                        print(f"LLM Job {i} - Successfully extracted details via postback")
+                                    else:
+                                        print(f"LLM Job {i} - Standard processing completed")
+                                successful_scrapes += 1
+                                job_blocks = llm_job_blocks  # Update job_blocks for summary
+                            else:
+                                failed_scrapes += 1
+                                
+                                # Save debug HTML
+                                debug_path = os.path.join(batch_dir, f"{firm_name.replace(' ', '_')}_debug.html")
+                                with open(debug_path, "w", encoding="utf-8") as debug_file:
+                                    debug_file.write(driver.page_source)
+                                f.write(f"\nDebug HTML saved to: {debug_path}\n")
+                
                 except Exception as e:
                     f.write(f"\nError during scraping: {str(e)}\n")
                     failed_scrapes += 1
@@ -827,9 +1083,11 @@ def process_multiple_firms(excel_path, output_dir="results"):
             with open(summary_path, "a", encoding="utf-8") as summary_file:
                 summary_file.write(f"\nProcessed {firm_name}:\n")
                 summary_file.write(f"URL: {url}\n")
-                summary_file.write(f"Status: {'Success' if job_blocks else 'Failed'}\n")
-                if job_blocks:
-                    summary_file.write(f"Jobs found: {len(job_blocks)}\n")
+                # Use iframe_job_blocks if available, otherwise use job_blocks
+                final_job_blocks = iframe_job_blocks if iframe_job_blocks else job_blocks
+                summary_file.write(f"Status: {'Success' if final_job_blocks else 'Failed'}\n")
+                if final_job_blocks:
+                    summary_file.write(f"Jobs found: {len(final_job_blocks)}\n")
                 summary_file.write("-" * 30 + "\n")
                     
         except Exception as e:
@@ -887,6 +1145,10 @@ def run_scraper(url):
                 driver.get(url)
                 wait_for_page_load(driver)
                 
+                # Initialize job_blocks variable
+                job_blocks = []
+                iframe_job_blocks = []
+                
                 # Enhanced iframe handling
                 iframe_selectors = [
                     "iframe#icims_content_iframe",
@@ -931,20 +1193,35 @@ def run_scraper(url):
                     f.write(f"\nFound {len(job_blocks)} job listings:\n\n")
                     print(f"\nFound {len(job_blocks)} job listings:")
                     for i, block in enumerate(job_blocks, 1):
-                        f.write(f"Job {i}:\n")
-                        f.write(str(block))
-                        f.write("\n" + "-" * 30 + "\n\n")
-                        print(f"Job {i} saved")
+                        # Use the new postback handling function
+                        success = process_job_container_with_postback_handling(block, driver, url, f, i)
+                        if success:
+                            print(f"Job {i} - Successfully extracted details via postback")
+                        else:
+                            print(f"Job {i} - Standard processing completed")
                 else:
                     f.write("\nNo job listings found.\n")
                     print("\nNo job listings found")
                     
-                    # Save debug HTML
-                    debug_path = os.path.join(output_dir, f"{domain}_{timestamp}_debug.html")
-                    with open(debug_path, "w", encoding="utf-8") as debug_file:
-                        debug_file.write(driver.page_source)
-                    f.write(f"\nDebug HTML saved to: {debug_path}\n")
-                    print(f"Debug HTML saved to: {debug_path}")
+                    # Try LLM fallback if no job containers found
+                    llm_job_blocks = try_llm_fallback(url, f)
+                    if llm_job_blocks:
+                        f.write(f"\nLLM fallback found {len(llm_job_blocks)} job listings:\n\n")
+                        print(f"\nLLM fallback found {len(llm_job_blocks)} job listings:")
+                        for i, block in enumerate(llm_job_blocks, 1):
+                            # Use the new postback handling function for LLM blocks too
+                            success = process_job_container_with_postback_handling(block, driver, url, f, i)
+                            if success:
+                                print(f"LLM Job {i} - Successfully extracted details via postback")
+                            else:
+                                print(f"LLM Job {i} - Standard processing completed")
+                    else:
+                        # Save debug HTML
+                        debug_path = os.path.join(output_dir, f"{domain}_{timestamp}_debug.html")
+                        with open(debug_path, "w", encoding="utf-8") as debug_file:
+                            debug_file.write(driver.page_source)
+                        f.write(f"\nDebug HTML saved to: {debug_path}\n")
+                        print(f"Debug HTML saved to: {debug_path}")
                 
                 if iframe_found:
                     driver.switch_to.default_content()
@@ -960,13 +1237,592 @@ def run_scraper(url):
     except Exception as e:
         print(f"Error processing URL: {str(e)}")
 
+def identify_best_job_link(links, job_container_html=None, base_url=None):
+    """
+    Identify the best job-related link from a list of links.
+    
+    Args:
+        links (list): List of link dictionaries with 'href', 'text', and 'type' keys
+        job_container_html (str): Optional HTML content of the job container for LLM analysis
+        base_url (str): Optional base URL for context
+        
+    Returns:
+        dict: The best job-related link, or None if no suitable link found
+    """
+    if not links:
+        return None
+    
+    # If there's only one link, return it
+    if len(links) == 1:
+        print(f"Single link found: {links[0].get('text', 'N/A')} ({links[0].get('type', 'unknown')})")
+        return links[0]
+    
+    print(f"Multiple links found ({len(links)}). Analyzing for best job-related link...")
+    
+    # If there are multiple links, try to identify the job detail link
+    job_detail_links = []
+    apply_links = []
+    
+    for link in links:
+        link_type = link.get('type', 'unknown')
+        href = link.get('href', '').lower()
+        text = link.get('text', '').lower()
+        
+        # Prioritize job detail links
+        if link_type == 'job_details':
+            job_detail_links.append(link)
+        elif link_type == 'apply':
+            apply_links.append(link)
+        # Check for additional job detail indicators
+        elif any(keyword in href for keyword in ['job', 'position', 'career', 'opening', 'detail', 'view', 'description']):
+            job_detail_links.append(link)
+        elif any(keyword in text for keyword in ['view', 'details', 'more', 'read', 'learn more', 'full description', 'job details']):
+            job_detail_links.append(link)
+    
+    # If we found job detail links, return the first one
+    if job_detail_links:
+        best_link = job_detail_links[0]
+        print(f"Found job detail link: {best_link.get('text', 'N/A')} ({best_link.get('type', 'unknown')})")
+        return best_link
+    
+    # If we found apply links but no job detail links, return the first apply link
+    if apply_links:
+        best_link = apply_links[0]
+        print(f"Found apply link: {best_link.get('text', 'N/A')} ({best_link.get('type', 'unknown')})")
+        return best_link
+    
+    # If we can't determine the best link, use OpenAI API for analysis
+    if job_container_html:
+        print("Using LLM analysis to determine best job-related link...")
+        return analyze_links_with_llm(links, job_container_html, base_url)
+    
+    # Fallback: return the first link that's not external or social
+    for link in links:
+        link_type = link.get('type', 'unknown')
+        if link_type not in ['external', 'social', 'email', 'phone']:
+            print(f"Using fallback link: {link.get('text', 'N/A')} ({link.get('type', 'unknown')})")
+            return link
+    
+    # Last resort: return the first link
+    best_link = links[0] if links else None
+    if best_link:
+        print(f"Using last resort link: {best_link.get('text', 'N/A')} ({best_link.get('type', 'unknown')})")
+    return best_link
+
+def analyze_links_with_llm(links, job_container_html, base_url=None):
+    """
+    Use OpenAI API to analyze links and determine the best job-related link.
+    
+    Args:
+        links (list): List of link dictionaries
+        job_container_html (str): HTML content of the job container
+        base_url (str): Optional base URL for context
+        
+    Returns:
+        dict: The best job-related link as determined by LLM, or None
+    """
+    # Check if openai is available
+    if openai is None:
+        print("OpenAI not available for link analysis. Using fallback logic.")
+        # Fallback: return the first non-external link
+        for link in links:
+            if link.get('type') != 'external':
+                return link
+        return links[0] if links else None
+    
+    try:
+        # Prepare the links information for the LLM
+        links_info = []
+        for i, link in enumerate(links):
+            links_info.append(f"Link {i+1}: Text='{link.get('text', '')}', URL='{link.get('href', '')}', Type='{link.get('type', 'unknown')}'")
+        
+        links_text = "\n".join(links_info)
+        
+        # Create the prompt for the LLM
+        prompt = f"""
+        I have a job listing container with multiple links. I need to identify which link leads to the job details page (the page with full job description, requirements, etc.).
+
+        Job Container HTML (truncated):
+        {job_container_html[:2000]}...
+
+        Available Links:
+        {links_text}
+
+        Base URL: {base_url or 'Not provided'}
+
+        Please analyze these links and determine which one is most likely to lead to the job details page. Consider:
+        1. Link text that suggests job details (view, details, more, read, etc.)
+        2. URL patterns that suggest job pages (job, position, career, detail, etc.)
+        3. Avoid links that are clearly for applying, contact, or external resources
+
+        Respond with only the link number (1, 2, 3, etc.) that best represents the job details link. If none are suitable, respond with "none".
+        """
+        
+        # Call OpenAI API
+        client = openai.OpenAI(api_key=OPENAI_API_KEY)
+        response = client.chat.completions.create(
+            model="gpt-3.5-turbo",
+            messages=[
+                {"role": "system", "content": "You are a helpful assistant that analyzes job listing links to identify which one leads to job details."},
+                {"role": "user", "content": prompt}
+            ],
+            max_tokens=50,
+            temperature=0.1
+        )
+        
+        # Parse the response
+        result = response.choices[0].message.content.strip().lower()
+        
+        print(f"LLM analysis result: {result}")
+        
+        # Extract the link number
+        if result.isdigit():
+            link_index = int(result) - 1
+            if 0 <= link_index < len(links):
+                selected_link = links[link_index]
+                print(f"LLM selected link {link_index + 1}: {selected_link.get('text', 'N/A')} ({selected_link.get('type', 'unknown')})")
+                return selected_link
+        elif result == "none":
+            print("LLM determined no suitable job detail link found")
+            return None
+        
+        # If parsing failed, return the first non-external link
+        print("LLM response parsing failed, using fallback logic")
+        for link in links:
+            if link.get('type') != 'external':
+                print(f"Using fallback link: {link.get('text', 'N/A')} ({link.get('type', 'unknown')})")
+                return link
+        
+        return links[0] if links else None
+        
+    except Exception as e:
+        print(f"Error in LLM link analysis: {str(e)}")
+        # Fallback: return the first non-external link
+        for link in links:
+            if link.get('type') != 'external':
+                return link
+        return links[0] if links else None
+
+def extract_job_links(job_container, base_url=None):
+    """
+    Extract all links from a job container HTML element and identify the best job-related link.
+    
+    Args:
+        job_container: BeautifulSoup Tag object representing a job container
+        base_url: Optional base URL to resolve relative links
+        
+    Returns:
+        list: List of dictionaries containing link information, with the best job link prioritized
+    """
+    links = []
+    
+    # Find all anchor tags within the job container
+    anchor_tags = job_container.find_all('a', href=True)
+    
+    for anchor in anchor_tags:
+        href = anchor.get('href', '').strip()
+        text = anchor.get_text(strip=True)
+        
+        # Skip empty links
+        if not href or href == '#':
+            continue
+        
+        # Handle ASP.NET postback links
+        if href.startswith('javascript:__doPostBack'):
+            link_type = "aspnet_postback"
+            # Extract the control ID from the postback
+            match = re.search(r"__doPostBack\('([^']+)'", href)
+            if match:
+                control_id = match.group(1)
+                # Clean up the control ID for better readability
+                clean_id = control_id.replace('$', '_').replace('ctl00_', '')
+                text = f"Postback: {clean_id}"
+            else:
+                text = "ASP.NET Postback"
+        else:
+            # Resolve relative URLs if base_url is provided
+            if base_url and not href.startswith(('http://', 'https://', 'mailto:', 'tel:')):
+                from urllib.parse import urljoin
+                href = urljoin(base_url, href)
+                
+            # Determine link type based on href and text
+            link_type = "unknown"
+            href_lower = href.lower()
+            text_lower = text.lower()
+            
+            # Check for apply links
+            if any(keyword in href_lower for keyword in ['apply', 'application', 'submit', 'apply-now']):
+                link_type = "apply"
+            elif any(keyword in text_lower for keyword in ['apply', 'application', 'submit', 'apply now', 'apply online']):
+                link_type = "apply"
+            
+            # Check for job detail links
+            elif any(keyword in href_lower for keyword in ['job', 'position', 'career', 'opening', 'detail', 'view']):
+                link_type = "job_details"
+            elif any(keyword in text_lower for keyword in ['view', 'details', 'more', 'read', 'learn more', 'full description']):
+                link_type = "job_details"
+            
+            # Check for contact links
+            elif any(keyword in href_lower for keyword in ['mailto:', 'email', 'contact']):
+                link_type = "email"
+            elif any(keyword in text_lower for keyword in ['email', 'contact', 'mail']):
+                link_type = "email"
+            
+            # Check for phone links
+            elif any(keyword in href_lower for keyword in ['tel:', 'phone', 'call']):
+                link_type = "phone"
+            elif any(keyword in text_lower for keyword in ['phone', 'call', 'telephone']):
+                link_type = "phone"
+            
+            # Check for social media links
+            elif any(keyword in href_lower for keyword in ['linkedin', 'facebook', 'twitter', 'instagram', 'youtube']):
+                link_type = "social"
+            elif any(keyword in text_lower for keyword in ['linkedin', 'facebook', 'twitter', 'instagram', 'youtube']):
+                link_type = "social"
+            
+            # Check for external links
+            elif href.startswith('http') and not any(keyword in href_lower for keyword in ['apply', 'job', 'position', 'career']):
+                link_type = "external"
+        
+        link_info = {
+            'href': href,
+            'text': text,
+            'type': link_type
+        }
+        links.append(link_info)
+    
+    # If we have multiple links, identify the best job-related link
+    if len(links) > 1:
+        best_link = identify_best_job_link(links, str(job_container), base_url)
+        if best_link:
+            # Reorder the list to put the best link first
+            links.remove(best_link)
+            links.insert(0, best_link)
+    
+    return links
+
+def convert_llm_containers_to_soup(llm_containers):
+    """
+    Convert LLM-extracted HTML container strings to BeautifulSoup objects.
+    
+    Args:
+        llm_containers (list): List of HTML strings from LLM extraction
+        
+    Returns:
+        list: List of BeautifulSoup Tag objects
+    """
+    soup_containers = []
+    for html_string in llm_containers:
+        try:
+            soup = BeautifulSoup(html_string, 'html.parser')
+            # Get the first meaningful element (usually the root element)
+            if soup.find():
+                soup_containers.append(soup.find())
+        except Exception as e:
+            print(f"Error converting LLM container to soup: {str(e)}")
+            continue
+    return soup_containers
+
+def try_llm_fallback(url, f):
+    """
+    Try LLM-based job container extraction as a fallback.
+    
+    Args:
+        url (str): The URL to process
+        f: File object to write results
+        
+    Returns:
+        list: List of BeautifulSoup Tag objects representing job containers
+    """
+    try:
+        f.write(f"\nTrying LLM fallback for: {url}\n")
+        print(f"Trying LLM fallback for: {url}")
+        
+        # Fetch HTML content using LLM function
+        html_content = fetch_html_content(url)
+        if not html_content:
+            f.write("LLM fallback failed: Could not fetch HTML content\n")
+            print("LLM fallback failed: Could not fetch HTML content")
+            return []
+        
+        # Extract job containers using LLM
+        llm_containers = extract_job_containers_from_html(html_content, OPENAI_API_KEY)
+        if not llm_containers:
+            f.write("LLM fallback failed: No job containers found\n")
+            print("LLM fallback failed: No job containers found")
+            return []
+        
+        # Convert to BeautifulSoup objects
+        soup_containers = convert_llm_containers_to_soup(llm_containers)
+        
+        f.write(f"LLM fallback successful: Found {len(soup_containers)} job containers\n")
+        print(f"LLM fallback successful: Found {len(soup_containers)} job containers")
+        
+        return soup_containers
+        
+    except Exception as e:
+        f.write(f"LLM fallback error: {str(e)}\n")
+        print(f"LLM fallback error: {str(e)}")
+        return []
+
+def handle_aspnet_postback_links(job_container, driver, base_url=None):
+    """
+    Handle ASP.NET WebForms postback links by clicking them and capturing the resulting page.
+    
+    Args:
+        job_container: BeautifulSoup Tag object representing a job container
+        driver: Selenium WebDriver instance
+        base_url: Optional base URL for context
+        
+    Returns:
+        dict: Dictionary containing job details extracted from the postback result
+    """
+    job_details = {}
+    
+    # Find all postback links in the job container
+    postback_links = job_container.find_all('a', href=re.compile(r'javascript:__doPostBack'))
+    
+    if not postback_links:
+        return job_details
+    
+    print(f"Found {len(postback_links)} ASP.NET postback links")
+    
+    for i, link in enumerate(postback_links):
+        try:
+            # Get the link text and aria-label for identification
+            link_text = link.get_text(strip=True)
+            aria_label = link.get('aria-label', '')
+            link_id = link.get('id', '')
+            
+            print(f"Processing postback link {i+1}: {link_text} (aria-label: {aria_label}, id: {link_id})")
+            
+            # Find the corresponding Selenium element
+            try:
+                # Try to find by ID first
+                if link_id:
+                    selenium_element = driver.find_element(By.ID, link_id)
+                # Try to find by aria-label
+                elif aria_label:
+                    selenium_element = driver.find_element(By.CSS_SELECTOR, f'a[aria-label="{aria_label}"]')
+                # Try to find by text content
+                elif link_text:
+                    selenium_element = driver.find_element(By.XPATH, f"//a[contains(text(), '{link_text}')]")
+                else:
+                    # Fallback: find by href pattern
+                    selenium_element = driver.find_element(By.CSS_SELECTOR, f'a[href*="__doPostBack"]')
+                
+                # Store current URL before clicking
+                current_url = driver.current_url
+                
+                # Click the postback link
+                print(f"Clicking postback link: {link_text}")
+                selenium_element.click()
+                
+                # Wait for page to load after postback
+                time.sleep(3)
+                wait_for_page_load(driver)
+                
+                # Check if URL changed or page content changed
+                new_url = driver.current_url
+                if new_url != current_url:
+                    print(f"URL changed after postback: {new_url}")
+                    job_details['postback_url'] = new_url
+                
+                # Extract job details from the resulting page
+                postback_soup = BeautifulSoup(driver.page_source, "html.parser")
+                
+                # Look for job details in common patterns
+                job_title = extract_job_title_from_page(postback_soup)
+                if job_title:
+                    job_details['title'] = job_title
+                
+                job_description = extract_job_description_from_page(postback_soup)
+                if job_description:
+                    job_details['description'] = job_description
+                
+                job_location = extract_job_location_from_page(postback_soup)
+                if job_location:
+                    job_details['location'] = job_location
+                
+                job_requirements = extract_job_requirements_from_page(postback_soup)
+                if job_requirements:
+                    job_details['requirements'] = job_requirements
+                
+                # If we found job details, break (we got what we needed)
+                if len(job_details) > 1:  # More than just postback_url
+                    print(f"Successfully extracted job details from postback")
+                    break
+                
+                # Go back to the original page for next iteration
+                driver.back()
+                time.sleep(2)
+                wait_for_page_load(driver)
+                
+            except Exception as e:
+                print(f"Error clicking postback link {i+1}: {str(e)}")
+                continue
+                
+        except Exception as e:
+            print(f"Error processing postback link {i+1}: {str(e)}")
+            continue
+    
+    return job_details
+
+def extract_job_title_from_page(soup):
+    """Extract job title from a job details page."""
+    # Common selectors for job titles
+    title_selectors = [
+        'h1',
+        '.job-title',
+        '.position-title',
+        '.career-title',
+        '#job-title',
+        '#position-title',
+        '.title',
+        'h2.job-title',
+        'h2.position-title'
+    ]
+    
+    for selector in title_selectors:
+        element = soup.select_one(selector)
+        if element:
+            title = element.get_text(strip=True)
+            if title and len(title) > 5:  # Basic validation
+                return title
+    
+    return None
+
+def extract_job_description_from_page(soup):
+    """Extract job description from a job details page."""
+    # Common selectors for job descriptions
+    desc_selectors = [
+        '.job-description',
+        '.position-description',
+        '.career-description',
+        '#job-description',
+        '#position-description',
+        '.description',
+        '.job-details',
+        '.position-details',
+        '.career-details'
+    ]
+    
+    for selector in desc_selectors:
+        element = soup.select_one(selector)
+        if element:
+            description = element.get_text(strip=True)
+            if description and len(description) > 20:  # Basic validation
+                return description
+    
+    return None
+
+def extract_job_location_from_page(soup):
+    """Extract job location from a job details page."""
+    # Common selectors for job locations
+    location_selectors = [
+        '.job-location',
+        '.position-location',
+        '.career-location',
+        '#job-location',
+        '#position-location',
+        '.location',
+        '[data-location]'
+    ]
+    
+    for selector in location_selectors:
+        element = soup.select_one(selector)
+        if element:
+            location = element.get_text(strip=True)
+            if location and len(location) > 2:
+                return location
+    
+    return None
+
+def extract_job_requirements_from_page(soup):
+    """Extract job requirements from a job details page."""
+    # Common selectors for job requirements
+    req_selectors = [
+        '.job-requirements',
+        '.position-requirements',
+        '.career-requirements',
+        '#job-requirements',
+        '#position-requirements',
+        '.requirements',
+        '.qualifications',
+        '.skills'
+    ]
+    
+    for selector in req_selectors:
+        element = soup.select_one(selector)
+        if element:
+            requirements = element.get_text(strip=True)
+            if requirements and len(requirements) > 10:
+                return requirements
+    
+    return None
+
+def process_job_container_with_postback_handling(job_container, driver, base_url, f, job_index):
+    """
+    Process a job container with special handling for ASP.NET postback links.
+    
+    Args:
+        job_container: BeautifulSoup Tag object representing a job container
+        driver: Selenium WebDriver instance
+        base_url: Base URL for the page
+        f: File object to write results
+        job_index: Index of the job being processed
+        
+    Returns:
+        bool: True if job details were successfully extracted
+    """
+    f.write(f"Job {job_index}:\n")
+    f.write(str(job_container))
+    
+    # Extract and save links from this job container
+    job_links = extract_job_links(job_container, base_url)
+    if job_links:
+        f.write(f"\nLinks found in Job {job_index}:\n")
+        for j, link in enumerate(job_links, 1):
+            f.write(f"  Link {j}:\n")
+            f.write(f"    Type: {link['type']}\n")
+            f.write(f"    Text: {link['text']}\n")
+            f.write(f"    URL: {link['href']}\n")
+        f.write(f"\nTotal links in Job {job_index}: {len(job_links)}\n")
+        f.write(f"Link types: {', '.join(set(link['type'] for link in job_links))}\n")
+        
+        # Check if we have ASP.NET postback links
+        postback_links = [link for link in job_links if link['type'] == 'aspnet_postback']
+        if postback_links:
+            f.write(f"\nFound {len(postback_links)} ASP.NET postback links. Attempting to extract job details...\n")
+            print(f"Job {job_index} - Found {len(postback_links)} ASP.NET postback links")
+            
+            # Try to handle postback links to get job details
+            job_details = handle_aspnet_postback_links(job_container, driver, base_url)
+            if job_details:
+                f.write(f"\nJob details extracted from postback:\n")
+                for key, value in job_details.items():
+                    f.write(f"  {key}: {value}\n")
+                print(f"Job {job_index} - Successfully extracted job details from postback")
+                f.write("\n" + "-" * 30 + "\n\n")
+                return True
+            else:
+                f.write(f"\nNo job details could be extracted from postback links\n")
+                print(f"Job {job_index} - No job details extracted from postback")
+        else:
+            print(f"Job {job_index} - Found {len(job_links)} links")
+    else:
+        f.write(f"\nNo links found in Job {job_index}\n")
+        print(f"Job {job_index} - No links found")
+    
+    f.write("\n" + "-" * 30 + "\n\n")
+    print(f"Job {job_index} saved")
+    return False
 
 # === Test ===
 if __name__ == "__main__":
     # Test single URL
-    # test_url = "https://recruiting.seyfarth.com/viRecruitSelfApply/RecDefault.aspx?Tag=8feb1bec-3c79-490f-865b-7d634f16f295"
+    # test_url = "https://bsfcareers.viglobalcloud.com/viRecruitSelfApply/RecDefault.aspx?FilterREID=2"
     # run_scraper(test_url)
     
-    # Test multiple firms from Excel
     excel_path = "data/job_listings.xlsx"   # Update this path to your Excel file
     process_multiple_firms(excel_path)
