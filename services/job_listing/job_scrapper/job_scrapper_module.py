@@ -16,7 +16,19 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException, WebDriverException, StaleElementReferenceException
 
 # Import LLM fallback functions
-from job_list_LLM import fetch_html_content, extract_job_containers_from_html
+try:
+    from job_list_LLM import fetch_html_content, extract_job_containers_from_html
+except ImportError:
+    print("Warning: job_list_LLM module not found. LLM fallback functionality will be disabled.")
+    # Create stub functions
+    def fetch_html_content(url):
+        print(f"LLM fetch_html_content not available for: {url}")
+        return None
+    
+    def extract_job_containers_from_html(html_content, api_key):
+        print("LLM extract_job_containers_from_html not available")
+        return []
+
 from legalData.settings import OPENAI_API_KEY
 
 # Import openai for link analysis
@@ -1815,6 +1827,234 @@ def process_job_container_with_postback_handling(job_container, driver, base_url
     f.write("\n" + "-" * 30 + "\n\n")
     print(f"Job {job_index} saved")
     return False
+
+# --- Django Model Integration for Celery Task ---
+def scrape_job_listing_page_to_model(job_listing_page):
+    """
+    Scrape a JobListingPage, accept cookies, extract job containers and links, and save results to JobLink model.
+    This function includes all the original logic from run_scraper but saves to Django models instead of files.
+    
+    Args:
+        job_listing_page (JobListingPage): The JobListingPage instance to process
+    """
+    import logging
+    from jobs.models import JobLink
+    from services.cookies.cookie_accept import handle_cookie_banner, try_saved_cookie_selector
+    from firms.models import CookieBannerRecord
+    from django.db import transaction
+    
+    logger = logging.getLogger(__name__)
+    
+    firm = job_listing_page.firm
+    url = job_listing_page.job_listing_page_link
+    if not url or not firm:
+        logger.warning(f"Skipping JobListingPage {job_listing_page.id}: missing URL or firm.")
+        return
+
+    # Setup Selenium driver
+    driver = setup_driver()
+    try:
+        # Step 1: Accept cookies if needed
+        domain = firm.domain if hasattr(firm, 'domain') else None
+        if domain:
+            logger.info(f"Handling cookies for domain: {domain}")
+            driver.get(domain)
+            time.sleep(2)
+            latest = CookieBannerRecord.objects.filter(firm=firm).order_by("-created_at").first()
+            if latest and latest.instruction_type and latest.instruction_text:
+                clicked, sel_type, sel_val, btn_text, banner_removed = try_saved_cookie_selector(
+                    driver, domain, latest.instruction_type, latest.instruction_text
+                )
+                if not (clicked and banner_removed):
+                    logger.info("Saved cookie selector failed, trying automatic handling")
+                    handle_cookie_banner(driver, domain, firm.name)
+            else:
+                logger.info("No saved cookie selector found, trying automatic handling")
+                handle_cookie_banner(driver, domain, firm.name)
+        
+        # Step 2: Navigate to job listing page
+        logger.info(f"Navigating to job listing page: {url}")
+        driver.get(url)
+        wait_for_page_load(driver)
+        
+        # Initialize job_blocks variable
+        job_blocks = []
+        iframe_job_blocks = []
+        
+        # Step 3: Enhanced iframe handling (from original run_scraper)
+        iframe_selectors = [
+            "iframe#icims_content_iframe",
+            "iframe#noscript_icims_content_iframe",
+            "iframe[src*='icims.com']",
+            "iframe[src*='careers']",
+            "iframe[src*='job']",
+            "iframe[src*='position']",
+            "iframe[src*='recruiting']",
+            "iframe[src*='hire']",
+            "iframe[src*='apply']"
+        ]
+        
+        iframe_found = False
+        for selector in iframe_selectors:
+            try:
+                iframe = WebDriverWait(driver, 10).until(
+                    EC.presence_of_element_located((By.CSS_SELECTOR, selector))
+                )
+                logger.info(f"Found iframe with selector: {selector}")
+                driver.switch_to.frame(iframe)
+                iframe_found = True
+                break
+            except TimeoutException:
+                continue
+        
+        if not iframe_found:
+            logger.info("No iframe found, scraping main page content")
+        else:
+            logger.info("Successfully switched to iframe context")
+        
+        # Step 4: Scroll and wait for content
+        time.sleep(3)
+        scroll_page(driver)
+        time.sleep(3)
+        
+        # Step 5: Find job containers
+        soup = BeautifulSoup(driver.page_source, "html.parser")
+        job_blocks = find_best_job_container_structure(soup)
+        
+        if job_blocks:
+            logger.info(f"Found {len(job_blocks)} job listings")
+            
+            # Step 6: Process each job block and save to database
+            with transaction.atomic():
+                for i, block in enumerate(job_blocks, 1):
+                    logger.info(f"Processing job block {i}/{len(job_blocks)}")
+                    
+                    # Extract links from this job container
+                    job_links = extract_job_links(block, base_url=url)
+                    
+                    if job_links:
+                        # Use the original logic to identify the best job link
+                        best_link = identify_best_job_link(job_links, str(block), url)
+                        
+                        if best_link:
+                            job_url = best_link['href']
+                            
+                            # Check if we have ASP.NET postback links and handle them
+                            postback_links = [link for link in job_links if link['type'] == 'aspnet_postback']
+                            if postback_links:
+                                logger.info(f"Job {i} - Found {len(postback_links)} ASP.NET postback links")
+                                # Try to handle postback links to get job details
+                                job_details = handle_aspnet_postback_links(block, driver, url)
+                                if job_details:
+                                    logger.info(f"Job {i} - Successfully extracted job details from postback")
+                                    # You could save additional details here if needed
+                            
+                            # Create JobLink record
+                            JobLink.objects.create(
+                                firm=firm,
+                                job_listing_page=job_listing_page,
+                                job_url=job_url,
+                                job_container=str(block),
+                                status='pending'
+                            )
+                            logger.info(f"Job {i} - Saved to database: {job_url}")
+                        else:
+                            logger.warning(f"Job {i} - No suitable job link found")
+                    else:
+                        logger.warning(f"Job {i} - No links found in job container")
+        else:
+            logger.info("No job listings found, trying LLM fallback")
+            
+            # Step 7: Try LLM fallback if no job containers found
+            llm_job_blocks = try_llm_fallback_for_model(url)
+            if llm_job_blocks:
+                logger.info(f"LLM fallback found {len(llm_job_blocks)} job listings")
+                
+                with transaction.atomic():
+                    for i, block in enumerate(llm_job_blocks, 1):
+                        logger.info(f"Processing LLM job block {i}/{len(llm_job_blocks)}")
+                        
+                        # Extract links from this job container
+                        job_links = extract_job_links(block, base_url=url)
+                        
+                        if job_links:
+                            # Use the original logic to identify the best job link
+                            best_link = identify_best_job_link(job_links, str(block), url)
+                            
+                            if best_link:
+                                job_url = best_link['href']
+                                
+                                # Check if we have ASP.NET postback links and handle them
+                                postback_links = [link for link in job_links if link['type'] == 'aspnet_postback']
+                                if postback_links:
+                                    logger.info(f"LLM Job {i} - Found {len(postback_links)} ASP.NET postback links")
+                                    # Try to handle postback links to get job details
+                                    job_details = handle_aspnet_postback_links(block, driver, url)
+                                    if job_details:
+                                        logger.info(f"LLM Job {i} - Successfully extracted job details from postback")
+                                        # You could save additional details here if needed
+                                
+                                # Create JobLink record
+                                JobLink.objects.create(
+                                    firm=firm,
+                                    job_listing_page=job_listing_page,
+                                    job_url=job_url,
+                                    job_container=str(block),
+                                    status='pending'
+                                )
+                                logger.info(f"LLM Job {i} - Saved to database: {job_url}")
+                            else:
+                                logger.warning(f"LLM Job {i} - No suitable job link found")
+                        else:
+                            logger.warning(f"LLM Job {i} - No links found in job container")
+            else:
+                logger.warning("LLM fallback also failed to find job listings")
+        
+        # Step 8: Switch back from iframe if needed
+        if iframe_found:
+            driver.switch_to.default_content()
+            
+    except Exception as e:
+        logger.error(f"Error scraping JobListingPage {job_listing_page.id}: {e}", exc_info=True)
+    finally:
+        driver.quit()
+
+def try_llm_fallback_for_model(url):
+    """
+    Try LLM-based job container extraction as a fallback for model integration.
+    This version doesn't require a file object for output.
+    
+    Args:
+        url (str): The URL to process
+        
+    Returns:
+        list: List of BeautifulSoup Tag objects representing job containers
+    """
+    try:
+        print(f"Trying LLM fallback for: {url}")
+        
+        # Fetch HTML content using LLM function
+        html_content = fetch_html_content(url)
+        if not html_content:
+            print("LLM fallback failed: Could not fetch HTML content")
+            return []
+        
+        # Extract job containers using LLM
+        llm_containers = extract_job_containers_from_html(html_content, OPENAI_API_KEY)
+        if not llm_containers:
+            print("LLM fallback failed: No job containers found")
+            return []
+        
+        # Convert to BeautifulSoup objects
+        soup_containers = convert_llm_containers_to_soup(llm_containers)
+        
+        print(f"LLM fallback successful: Found {len(soup_containers)} job containers")
+        
+        return soup_containers
+        
+    except Exception as e:
+        print(f"LLM fallback error: {str(e)}")
+        return []
 
 # === Test ===
 if __name__ == "__main__":

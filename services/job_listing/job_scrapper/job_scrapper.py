@@ -17,9 +17,7 @@ from selenium.common.exceptions import TimeoutException, WebDriverException, Sta
 
 # Import LLM fallback functions
 from job_list_LLM import fetch_html_content, extract_job_containers_from_html
-
-# OpenAI API Key for fallback LLM processing
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+from legalData.settings import OPENAI_API_KEY
 
 # Import openai for link analysis
 try:
