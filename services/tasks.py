@@ -1,4 +1,12 @@
+import logging
+from datetime import timedelta
+
 from celery import shared_task
+from django.utils import timezone
+
+from jobs.models import JobDetail, JobLink
+
+logger = logging.getLogger(__name__)
 
 
 @shared_task()
@@ -66,3 +74,81 @@ def scrape_all_job_listing_pages():
         'error_count': error_count
     }
     
+
+
+@shared_task
+def cleanup_old_jobs(test_minutes=None):
+    """
+    Cron job task that deletes jobs older than 2 months.
+    This task:
+    1. Calculates the cutoff date (2 months ago, or custom timeframe for testing)
+    2. Deletes old JobDetail records
+    3. Deletes old JobLink records
+    4. Logs the cleanup results
+    Note: JobListingPage and CareerLink records are preserved
+    
+    Args:
+        test_minutes (int, optional): For testing only - delete records older than X minutes
+    """
+    logger.info("Starting cleanup of old jobs")
+
+    try:
+        # Calculate cutoff date
+        if test_minutes:
+            cutoff_date = timezone.now() - timedelta(minutes=test_minutes)
+            logger.info(f"🧪 TEST MODE: Deleting jobs older than {test_minutes} minutes (cutoff: {cutoff_date})")
+        else:
+            cutoff_date = timezone.now() - timedelta(days=60)  # 2 months = 60 days
+            logger.info(f"PRODUCTION MODE: Deleting jobs older than {cutoff_date}")
+
+        # Track deletion statistics
+        deletion_stats = {
+            "job_details": 0,
+            "job_links": 0,
+            "total_deleted": 0,
+        }
+
+        # Delete old JobDetail records
+        logger.info("Deleting old JobDetail records")
+        job_details_deleted = JobDetail.objects.filter(
+            created_at__lt=cutoff_date
+        ).delete()
+        deletion_stats["job_details"] = job_details_deleted[0] if job_details_deleted[0] else 0
+        logger.info(f"Deleted {deletion_stats['job_details']} old JobDetail records")
+
+        # Delete old JobLink records
+        logger.info("Deleting old JobLink records")
+        job_links_deleted = JobLink.objects.filter(
+            created_at__lt=cutoff_date
+        ).delete()
+        deletion_stats["job_links"] = job_links_deleted[0] if job_links_deleted[0] else 0
+        logger.info(f"Deleted {deletion_stats['job_links']} old JobLink records")
+
+        # Calculate total deletions
+        deletion_stats["total_deleted"] = (
+            deletion_stats["job_details"] +
+            deletion_stats["job_links"]
+        )
+
+        logger.info("=== CLEANUP SUMMARY ===")
+        logger.info(f"JobDetail records deleted: {deletion_stats['job_details']}")
+        logger.info(f"JobLink records deleted: {deletion_stats['job_links']}")
+        logger.info(f"Total records deleted: {deletion_stats['total_deleted']}")
+        logger.info("Note: JobListingPage and CareerLink records were preserved")
+
+        logger.info("Cleanup of old jobs completed successfully")
+
+        return {
+            "status": "completed",
+            "cutoff_date": cutoff_date.isoformat(),
+            "deletion_stats": deletion_stats,
+            "message": f"Successfully deleted {deletion_stats['total_deleted']} old job records",
+        }
+
+    except Exception as e:
+        logger.error(f"Cleanup of old jobs failed: {str(e)}", exc_info=True)
+        return {
+            "status": "failed",
+            "error_message": str(e),
+            "message": "Cleanup of old jobs failed",
+        }
