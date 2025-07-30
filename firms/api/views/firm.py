@@ -9,6 +9,7 @@ import logging
 from firms.models import Firm
 from firms.api.serializers import FirmSerializer, FirmListSerializer
 from firms.api.filters import FirmFilter
+from services.decorators import IsAdminUser
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +21,11 @@ class FirmPagination(PageNumberPagination):
     page_query_param = "page"
 
 
-class FirmViewSet(viewsets.ReadOnlyModelViewSet):
+class FirmViewSet(viewsets.ModelViewSet):
     serializer_class = FirmListSerializer
     filterset_class = FirmFilter
     pagination_class = FirmPagination
+    permission_classes = [IsAdminUser]
 
     def get_queryset(self):
         queryset = Firm.objects.all().order_by("-created_at")
@@ -35,7 +37,9 @@ class FirmViewSet(viewsets.ReadOnlyModelViewSet):
         return FirmListSerializer
 
     def filter_queryset(self, queryset):
-        logger.info(f"FirmViewSet.filter_queryset called with {queryset.count()} records")
+        logger.info(
+            f"FirmViewSet.filter_queryset called with {queryset.count()} records"
+        )
         logger.info(f"Request query params: {self.request.query_params}")
 
         if hasattr(self, "filterset_class") and self.filterset_class:
@@ -249,6 +253,241 @@ class FirmViewSet(viewsets.ReadOnlyModelViewSet):
         return super().retrieve(request, *args, **kwargs)
 
     @swagger_auto_schema(
+        operation_description="Create a new firm",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=["name"],
+            properties={
+                "name": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Firm name (required)",
+                ),
+                "domain": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Firm domain",
+                ),
+                "nlj_ranking": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="NLJ 500 ranking",
+                ),
+                "aml_ranking": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="AML 200 ranking",
+                ),
+                "status": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Processing status",
+                    enum=["pending", "processing", "completed", "failed"],
+                    default="pending",
+                ),
+            },
+        ),
+        responses={
+            201: openapi.Response(
+                description="Firm created successfully",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "id": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Firm ID"
+                        ),
+                        "name": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Firm name"
+                        ),
+                        "domain": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Firm domain"
+                        ),
+                        "nlj_ranking": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="NLJ 500 ranking"
+                        ),
+                        "aml_ranking": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="AML 200 ranking"
+                        ),
+                        "status": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Processing status"
+                        ),
+                        "created_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Creation date",
+                        ),
+                        "updated_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Last update date",
+                        ),
+                    },
+                ),
+            ),
+            400: openapi.Response(description="Invalid data provided"),
+        },
+        tags=["Firm"],
+    )
+    def create(self, request, *args, **kwargs):
+        """Create a new firm"""
+        return super().create(request, *args, **kwargs)
+
+    @swagger_auto_schema(
+        operation_description="Update a firm completely (PUT method)",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "name": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Firm name",
+                ),
+                "domain": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Firm domain",
+                ),
+                "nlj_ranking": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="NLJ 500 ranking",
+                ),
+                "aml_ranking": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="AML 200 ranking",
+                ),
+                "status": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Processing status",
+                    enum=["pending", "processing", "completed", "failed"],
+                ),
+            },
+        ),
+        responses={
+            200: openapi.Response(
+                description="Firm updated successfully",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "id": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Firm ID"
+                        ),
+                        "name": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Firm name"
+                        ),
+                        "domain": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Firm domain"
+                        ),
+                        "nlj_ranking": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="NLJ 500 ranking"
+                        ),
+                        "aml_ranking": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="AML 200 ranking"
+                        ),
+                        "status": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Processing status"
+                        ),
+                        "created_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Creation date",
+                        ),
+                        "updated_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Last update date",
+                        ),
+                    },
+                ),
+            ),
+            400: openapi.Response(description="Invalid data provided"),
+            404: openapi.Response(description="Firm not found"),
+        },
+        tags=["Firm"],
+    )
+    def update(self, request, *args, **kwargs):
+        """Update a firm completely"""
+        return super().update(request, *args, **kwargs)
+
+    @swagger_auto_schema(
+        operation_description="Partially update a firm (PATCH method)",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "name": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Firm name",
+                ),
+                "domain": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Firm domain",
+                ),
+                "nlj_ranking": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="NLJ 500 ranking",
+                ),
+                "aml_ranking": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="AML 200 ranking",
+                ),
+                "status": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="Processing status",
+                    enum=["pending", "processing", "completed", "failed"],
+                ),
+            },
+        ),
+        responses={
+            200: openapi.Response(
+                description="Firm partially updated successfully",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "id": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Firm ID"
+                        ),
+                        "name": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Firm name"
+                        ),
+                        "domain": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Firm domain"
+                        ),
+                        "nlj_ranking": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="NLJ 500 ranking"
+                        ),
+                        "aml_ranking": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="AML 200 ranking"
+                        ),
+                        "status": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Processing status"
+                        ),
+                        "created_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Creation date",
+                        ),
+                        "updated_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Last update date",
+                        ),
+                    },
+                ),
+            ),
+            400: openapi.Response(description="Invalid data provided"),
+            404: openapi.Response(description="Firm not found"),
+        },
+        tags=["Firm"],
+    )
+    def partial_update(self, request, *args, **kwargs):
+        """Partially update a firm"""
+        return super().partial_update(request, *args, **kwargs)
+
+    @swagger_auto_schema(
+        operation_description="Delete a firm",
+        responses={
+            204: openapi.Response(description="Firm deleted successfully"),
+            404: openapi.Response(description="Firm not found"),
+        },
+        tags=["Firm"],
+    )
+    def destroy(self, request, *args, **kwargs):
+        """Delete a firm"""
+        return super().destroy(request, *args, **kwargs)
+
+    @swagger_auto_schema(
         operation_description="Get statistics about firms including counts by status and processing progress",
         responses={
             200: openapi.Response(
@@ -292,17 +531,17 @@ class FirmViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["get"])
     def statistics(self, request):
         queryset = self.filter_queryset(self.get_queryset())
-        
+
         status_counts = {}
         firms_with_career_links = 0
         firms_with_sources = 0
         firms_with_cookie_records = 0
-        
+
         for firm in queryset:
             # Count by status
             status = firm.status or "unknown"
             status_counts[status] = status_counts.get(status, 0) + 1
-            
+
             # Count firms with related data
             if firm.career_links.exists():
                 firms_with_career_links += 1
@@ -310,13 +549,15 @@ class FirmViewSet(viewsets.ReadOnlyModelViewSet):
                 firms_with_sources += 1
             if firm.cookie_banner_records.exists():
                 firms_with_cookie_records += 1
-        
-        return Response({
-            "total_firms": queryset.count(),
-            "status_counts": status_counts,
-            "processing_progress": {
-                "firms_with_career_links": firms_with_career_links,
-                "firms_with_sources": firms_with_sources,
-                "firms_with_cookie_records": firms_with_cookie_records,
+
+        return Response(
+            {
+                "total_firms": queryset.count(),
+                "status_counts": status_counts,
+                "processing_progress": {
+                    "firms_with_career_links": firms_with_career_links,
+                    "firms_with_sources": firms_with_sources,
+                    "firms_with_cookie_records": firms_with_cookie_records,
+                },
             }
-        }) 
+        )

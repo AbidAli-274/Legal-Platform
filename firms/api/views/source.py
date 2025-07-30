@@ -9,6 +9,7 @@ import logging
 from firms.models import Source
 from firms.api.serializers import SourceSerializer, SourceListSerializer
 from firms.api.filters import SourceFilter
+from services.decorators import IsAdminUser
 
 logger = logging.getLogger(__name__)
 
@@ -20,13 +21,14 @@ class SourcePagination(PageNumberPagination):
     page_query_param = "page"
 
 
-class SourceViewSet(viewsets.ReadOnlyModelViewSet):
+class SourceViewSet(viewsets.ModelViewSet):
     serializer_class = SourceListSerializer
     filterset_class = SourceFilter
     pagination_class = SourcePagination
+    permission_classes = [IsAdminUser]
 
     def get_queryset(self):
-        queryset = Source.objects.select_related('firm').all().order_by("-created_at")
+        queryset = Source.objects.select_related("firm").all().order_by("-created_at")
         return queryset
 
     def get_serializer_class(self):
@@ -35,7 +37,9 @@ class SourceViewSet(viewsets.ReadOnlyModelViewSet):
         return SourceListSerializer
 
     def filter_queryset(self, queryset):
-        logger.info(f"SourceViewSet.filter_queryset called with {queryset.count()} records")
+        logger.info(
+            f"SourceViewSet.filter_queryset called with {queryset.count()} records"
+        )
         logger.info(f"Request query params: {self.request.query_params}")
 
         if hasattr(self, "filterset_class") and self.filterset_class:
@@ -160,7 +164,7 @@ class SourceViewSet(viewsets.ReadOnlyModelViewSet):
                 ),
             )
         },
-        tags=["Source"]
+        tags=["Source"],
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
@@ -206,10 +210,203 @@ class SourceViewSet(viewsets.ReadOnlyModelViewSet):
             ),
             404: openapi.Response(description="Source not found"),
         },
-        tags=["Source"]
+        tags=["Source"],
     )
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)
+
+    @swagger_auto_schema(
+        operation_description="Create a new source",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=["url"],
+            properties={
+                "url": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    format=openapi.FORMAT_URI,
+                    description="Source URL (required)",
+                ),
+                "html": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="HTML content",
+                ),
+                "firm": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="Firm ID",
+                ),
+            },
+        ),
+        responses={
+            201: openapi.Response(
+                description="Source created successfully",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "id": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Source ID"
+                        ),
+                        "url": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Source URL"
+                        ),
+                        "html": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="HTML content"
+                        ),
+                        "firm": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Firm ID"
+                        ),
+                        "created_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Creation date",
+                        ),
+                        "updated_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Last update date",
+                        ),
+                    },
+                ),
+            ),
+            400: openapi.Response(description="Invalid data provided"),
+            404: openapi.Response(description="Firm not found"),
+        },
+        tags=["Source"],
+    )
+    def create(self, request, *args, **kwargs):
+        """Create a new source"""
+        return super().create(request, *args, **kwargs)
+
+    @swagger_auto_schema(
+        operation_description="Update a source completely (PUT method)",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "url": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    format=openapi.FORMAT_URI,
+                    description="Source URL",
+                ),
+                "html": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="HTML content",
+                ),
+                "firm": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="Firm ID",
+                ),
+            },
+        ),
+        responses={
+            200: openapi.Response(
+                description="Source updated successfully",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "id": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Source ID"
+                        ),
+                        "url": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Source URL"
+                        ),
+                        "html": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="HTML content"
+                        ),
+                        "firm": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Firm ID"
+                        ),
+                        "created_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Creation date",
+                        ),
+                        "updated_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Last update date",
+                        ),
+                    },
+                ),
+            ),
+            400: openapi.Response(description="Invalid data provided"),
+            404: openapi.Response(description="Source not found"),
+        },
+        tags=["Source"],
+    )
+    def update(self, request, *args, **kwargs):
+        """Update a source completely"""
+        return super().update(request, *args, **kwargs)
+
+    @swagger_auto_schema(
+        operation_description="Partially update a source (PATCH method)",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "url": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    format=openapi.FORMAT_URI,
+                    description="Source URL",
+                ),
+                "html": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    description="HTML content",
+                ),
+                "firm": openapi.Schema(
+                    type=openapi.TYPE_INTEGER,
+                    description="Firm ID",
+                ),
+            },
+        ),
+        responses={
+            200: openapi.Response(
+                description="Source partially updated successfully",
+                schema=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "id": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Source ID"
+                        ),
+                        "url": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="Source URL"
+                        ),
+                        "html": openapi.Schema(
+                            type=openapi.TYPE_STRING, description="HTML content"
+                        ),
+                        "firm": openapi.Schema(
+                            type=openapi.TYPE_INTEGER, description="Firm ID"
+                        ),
+                        "created_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Creation date",
+                        ),
+                        "updated_at": openapi.Schema(
+                            type=openapi.TYPE_STRING,
+                            format=openapi.FORMAT_DATETIME,
+                            description="Last update date",
+                        ),
+                    },
+                ),
+            ),
+            400: openapi.Response(description="Invalid data provided"),
+            404: openapi.Response(description="Source not found"),
+        },
+        tags=["Source"],
+    )
+    def partial_update(self, request, *args, **kwargs):
+        """Partially update a source"""
+        return super().partial_update(request, *args, **kwargs)
+
+    @swagger_auto_schema(
+        operation_description="Delete a source",
+        responses={
+            204: openapi.Response(description="Source deleted successfully"),
+            404: openapi.Response(description="Source not found"),
+        },
+        tags=["Source"],
+    )
+    def destroy(self, request, *args, **kwargs):
+        """Delete a source"""
+        return super().destroy(request, *args, **kwargs)
 
     @swagger_auto_schema(
         operation_description="Get statistics about sources including counts by firm and date ranges",
@@ -246,31 +443,33 @@ class SourceViewSet(viewsets.ReadOnlyModelViewSet):
                 ),
             )
         },
-        tags=["Source"]
+        tags=["Source"],
     )
     @action(detail=False, methods=["get"])
     def statistics(self, request):
         queryset = self.filter_queryset(self.get_queryset())
-        
+
         sources_by_firm = {}
         sources_with_html = 0
         sources_without_html = 0
-        
+
         for source in queryset:
             # Count by firm
             firm_name = source.firm.name if source.firm else "Unknown Firm"
             sources_by_firm[firm_name] = sources_by_firm.get(firm_name, 0) + 1
-            
+
             # Count sources with/without HTML
             if source.html:
                 sources_with_html += 1
             else:
                 sources_without_html += 1
-        
-        return Response({
-            "total_sources": queryset.count(),
-            "firms_with_sources": queryset.values('firm').distinct().count(),
-            "sources_by_firm": sources_by_firm,
-            "sources_with_html": sources_with_html,
-            "sources_without_html": sources_without_html,
-        }) 
+
+        return Response(
+            {
+                "total_sources": queryset.count(),
+                "firms_with_sources": queryset.values("firm").distinct().count(),
+                "sources_by_firm": sources_by_firm,
+                "sources_with_html": sources_with_html,
+                "sources_without_html": sources_without_html,
+            }
+        )
