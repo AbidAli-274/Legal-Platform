@@ -34,3 +34,11 @@
 .search-input { max-width: 320px; }
 
 .select-filter { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; min-width: 150px; }
+
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { padding: 0.65rem 0.9rem; text-align: left; border-bottom: 1px solid var(--border); }
+.table th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+.table tr:last-child td { border-bottom: none; }
+.table tr.clickable { cursor: pointer; }
+.table tr.clickable:hover, .table tr.clickable:focus { background: color-mix(in srgb, var(--primary) 6%, transparent); outline: none; }
