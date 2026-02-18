@@ -70,3 +70,8 @@
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
 .tab { background: none; border: none; padding: 0.6rem 1rem; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; font: inherit; }
 .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.stat-value { font-size: 1.8rem; font-weight: 700; margin: 0.2rem 0; }
+.stat-label, .stat-hint { font-size: 0.82rem; }
+.stat-success .stat-value { color: var(--success); }
+.stat-danger .stat-value { color: var(--danger); }
