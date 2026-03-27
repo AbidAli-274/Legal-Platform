@@ -23,3 +23,5 @@
 .badge-danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .badge-warning { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
 .badge-info { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+
+.pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 1rem 0; }
