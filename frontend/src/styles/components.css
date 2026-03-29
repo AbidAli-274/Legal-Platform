@@ -25,3 +25,10 @@
 .badge-info { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
 
 .pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 1rem 0; }
+
+.input, .select, .textarea {
+  width: 100%; padding: 0.5rem 0.7rem; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius);
+}
+.input:focus, .select:focus, .textarea:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+.search-input { max-width: 320px; }
