@@ -50,3 +50,7 @@
 .modal { width: min(560px, 100%); max-height: 90vh; overflow: auto; }
 .modal-body { margin: 0.75rem 0; }
 .modal-footer { justify-content: flex-end; }
+
+.form-field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.9rem; }
+.form-field label { font-size: 0.85rem; font-weight: 600; }
+.field-error { color: var(--danger); font-size: 0.82rem; }
