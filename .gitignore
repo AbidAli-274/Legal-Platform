@@ -2,3 +2,10 @@ data/
 __pycache__/
 *.py[cod]
 .env
+venv/
+.venv/
+*.sqlite3
+logs/
+staticfiles/
+celerybeat-schedule*
+.DS_Store
