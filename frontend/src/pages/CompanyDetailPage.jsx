@@ -92,7 +92,7 @@ export default function CompanyDetailPage() {
             <DataTable
               columns={tab === "contacts" ? CONTACT_COLUMNS : DEAL_COLUMNS}
               rows={related.data}
-              onRowClick={(row) => tab === "contacts" ? navigate(`/crm/contacts?search=${encodeURIComponent(row.full_name)}`) : navigate(`/crm/deals/${row.id}`)}
+              onRowClick={tab === "deals" ? (row) => navigate(`/crm/deals/${row.id}`) : undefined}
               emptyTitle={`No ${tab} yet`}
             />
           )}
