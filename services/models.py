@@ -28,6 +28,13 @@ class ServiceRun(models.Model):
     def __str__(self):
         return f"Service run {self.pk} ({self.status})"
 
+    @property
+    def duration(self):
+        """Time the run took, or ``None`` while it is still running."""
+        if self.completed_at is None:
+            return None
+        return self.completed_at - self.started_at
+
     def mark_completed(self, status=Status.COMPLETED):
         """Close the run with a final status and a completion timestamp."""
         self.status = status
