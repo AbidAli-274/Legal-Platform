@@ -1950,12 +1950,14 @@ def scrape_job_listing_page_to_model(job_listing_page):
                                     # You could save additional details here if needed
                             
                             # Create JobLink record
-                            JobLink.objects.create(
+                            JobLink.objects.get_or_create(
                                 firm=firm,
-                                job_listing_page=job_listing_page,
                                 job_url=job_url,
-                                job_container=str(block),
-                                status='pending'
+                                defaults={
+                                    "job_listing_page": job_listing_page,
+                                    "job_container": str(block),
+                                    "status": "pending",
+                                },
                             )
                             logger.info(f"Job {i} - Saved to database: {job_url}")
                         else:
@@ -1995,12 +1997,14 @@ def scrape_job_listing_page_to_model(job_listing_page):
                                         # You could save additional details here if needed
                                 
                                 # Create JobLink record
-                                JobLink.objects.create(
+                                JobLink.objects.get_or_create(
                                     firm=firm,
-                                    job_listing_page=job_listing_page,
                                     job_url=job_url,
-                                    job_container=str(block),
-                                    status='pending'
+                                    defaults={
+                                        "job_listing_page": job_listing_page,
+                                        "job_container": str(block),
+                                        "status": "pending",
+                                    },
                                 )
                                 logger.info(f"LLM Job {i} - Saved to database: {job_url}")
                             else:
