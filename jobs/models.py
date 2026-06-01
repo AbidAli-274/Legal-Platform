@@ -39,6 +39,11 @@ class CareerLink(TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["firm", "career_page_link"], name="unique_career_link_per_firm"
+            )
+        ]
 
     def __str__(self):
         return self.career_page_link
@@ -76,6 +81,12 @@ class JobListingPage(TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["firm", "job_listing_page_link"],
+                name="unique_job_listing_page_per_firm",
+            )
+        ]
 
     def __str__(self):
         return self.job_listing_page_link
@@ -119,6 +130,10 @@ class JobLink(TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["firm", "job_url"], name="unique_job_url_per_firm")
+        ]
+        indexes = [models.Index(fields=["firm", "status"], name="joblink_firm_status_idx")]
 
     def __str__(self):
         return self.job_url
@@ -160,6 +175,7 @@ class JobDetail(TimestampedModel):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [models.Index(fields=["firm", "status"], name="jobdetail_firm_status_idx")]
 
     def __str__(self):
         return self.job_title or f"Job detail {self.pk}"
