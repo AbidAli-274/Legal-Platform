@@ -61,3 +61,14 @@ def test_job_link_hash_is_filled_from_container(firm):
         firm=firm, job_url="https://acme.example/5", job_container="<li> Associate </li>"
     )
     assert link.job_container_hash == same.job_container_hash != ""
+
+
+def test_job_url_is_unique_per_firm(firm):
+    import pytest
+    from django.db import IntegrityError, transaction
+
+    JobLink.objects.create(firm=firm, job_url="https://acme.example/dup")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        JobLink.objects.create(firm=firm, job_url="https://acme.example/dup")
+    other = Firm.objects.create(name="Other", domain="other.example")
+    JobLink.objects.create(firm=other, job_url="https://acme.example/dup")
