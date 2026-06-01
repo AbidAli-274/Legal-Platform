@@ -72,3 +72,10 @@ def test_job_url_is_unique_per_firm(firm):
         JobLink.objects.create(firm=firm, job_url="https://acme.example/dup")
     other = Firm.objects.create(name="Other", domain="other.example")
     JobLink.objects.create(firm=other, job_url="https://acme.example/dup")
+
+
+def test_service_run_duration(db):
+    run = ServiceRun.objects.create()
+    assert run.duration is None
+    run.mark_completed()
+    assert run.duration is not None and run.duration.total_seconds() >= 0
