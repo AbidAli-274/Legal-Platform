@@ -1,9 +1,11 @@
 from .career_link import CareerLinkFilter
-from .job_listing_page import JobListingPageFilter
+from .job_detail import JobDetailFilter
 from .job_link import JobLinkFilter
+from .job_listing_page import JobListingPageFilter
 
 __all__ = [
     "CareerLinkFilter",
-    "JobListingPageFilter",
+    "JobDetailFilter",
     "JobLinkFilter",
+    "JobListingPageFilter",
 ]
