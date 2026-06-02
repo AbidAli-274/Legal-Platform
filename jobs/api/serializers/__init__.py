@@ -1,9 +1,15 @@
-from .career_link import CareerLinkListSerializer
-from .job_listing_page import JobListingPageListSerializer
-from .job_link import JobLinkListSerializer
+from .career_link import CareerLinkListSerializer, CareerLinkSerializer
+from .job_detail import JobDetailListSerializer, JobDetailSerializer
+from .job_link import JobLinkListSerializer, JobLinkSerializer
+from .job_listing_page import JobListingPageListSerializer, JobListingPageSerializer
 
 __all__ = [
     "CareerLinkListSerializer",
-    "JobListingPageListSerializer",
+    "CareerLinkSerializer",
+    "JobDetailListSerializer",
+    "JobDetailSerializer",
     "JobLinkListSerializer",
+    "JobLinkSerializer",
+    "JobListingPageListSerializer",
+    "JobListingPageSerializer",
 ]
