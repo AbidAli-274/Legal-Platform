@@ -26,6 +26,9 @@ class JobDetailListSerializer(serializers.ModelSerializer):
         ]
 
 
+ALLOWED_STATUSES = {"success", "warning", "error"}
+
+
 class JobDetailSerializer(serializers.ModelSerializer):
     """Full job detail, writable by firm and job link id."""
 
@@ -55,3 +58,10 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "firm_name", "firm_domain", "created_at", "updated_at"]
+
+    def validate_status(self, value):
+        if value and value.lower() not in ALLOWED_STATUSES:
+            raise serializers.ValidationError(
+                "Status must be one of: Success, Warning, Error."
+            )
+        return value
