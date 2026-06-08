@@ -6,6 +6,8 @@ secret is ever committed. See ``.env.example`` for the full list.
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -23,7 +25,11 @@ def env_list(name, default=""):
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", "insecure-dev-key-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", False)
+ENVIRONMENT = env("DJANGO_ENV", "development")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+
+if ENVIRONMENT == "production" and SECRET_KEY == "insecure-dev-key-change-me":
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_ENV=production")
 
 # Third-party service keys (never hardcode these)
 OPENAI_API_KEY = env("OPENAI_API_KEY", "")
