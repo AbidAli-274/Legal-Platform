@@ -41,3 +41,10 @@ def test_create_requires_admin(api_client, admin_client, firm):
     payload = {"firm": firm.id, "job_title": "Counsel", "status": "Success"}
     assert api_client.post(URL, payload, format="json").status_code in (401, 403)
     assert admin_client.post(URL, payload, format="json").status_code == 201
+
+
+def test_create_rejects_unknown_status(admin_client, firm):
+    payload = {"firm": firm.id, "job_title": "Counsel", "status": "Banana"}
+    response = admin_client.post(URL, payload, format="json")
+    assert response.status_code == 400
+    assert "status" in response.json()
