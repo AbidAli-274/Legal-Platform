@@ -31,3 +31,19 @@ class Firm(models.Model):
         completed = links.filter(status="completed").count()
         processed = links.filter(status__in=["completed", "failed", "skipped"]).count()
         return total, processed, completed
+
+
+class Source(models.Model):
+    """A page fetched for a firm, with its raw HTML."""
+
+    firm = models.ForeignKey(Firm, on_delete=models.CASCADE, related_name="sources")
+    url = models.URLField(max_length=2048)
+    html = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.url
