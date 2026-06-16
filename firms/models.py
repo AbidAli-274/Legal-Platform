@@ -47,3 +47,41 @@ class Source(models.Model):
 
     def __str__(self):
         return self.url
+
+
+class CookieBannerRecord(models.Model):
+    """How the cookie banner on a firm's site was detected and dismissed."""
+
+    class Status(models.TextChoices):
+        SUCCESS = "success", "Success"
+        FAILED = "failed", "Failed"
+
+    class ManualCheckStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        FLAGGED = "flagged", "Flagged"
+        CLEARED = "cleared", "Cleared"
+
+    firm = models.ForeignKey(
+        Firm, on_delete=models.CASCADE, related_name="cookie_banner_records"
+    )
+    instruction_type = models.CharField(max_length=100, blank=True, default="")
+    instruction_text = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUCCESS)
+    error_message = models.TextField(null=True, blank=True)
+    detected_html = models.TextField(null=True, blank=True)
+    cookie_after_banner_click = models.TextField(null=True, blank=True)
+    manual_check_status = models.CharField(
+        max_length=20,
+        choices=ManualCheckStatus.choices,
+        default=ManualCheckStatus.PENDING,
+        db_index=True,
+    )
+    created_by = models.CharField(max_length=100, blank=True, default="system")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.firm_id}: {self.instruction_type or 'cookie banner'}"
