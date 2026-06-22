@@ -75,3 +75,4 @@
 .stat-label, .stat-hint { font-size: 0.82rem; }
 .stat-success .stat-value { color: var(--success); }
 .stat-danger .stat-value { color: var(--danger); }
+.pre-wrap { white-space: pre-wrap; }
