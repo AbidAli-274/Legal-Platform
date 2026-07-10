@@ -6,6 +6,8 @@ from .models import CookieBannerRecord, Firm, Source
 @admin.register(Firm)
 class FirmAdmin(admin.ModelAdmin):
     list_display = ("name", "domain", "status", "created_at")
+    readonly_fields = ("created_at", "updated_at")
+    date_hierarchy = "created_at"
     list_filter = ("status",)
     search_fields = ("name", "domain")
 
