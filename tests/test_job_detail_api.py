@@ -48,3 +48,13 @@ def test_create_rejects_unknown_status(admin_client, firm):
     response = admin_client.post(URL, payload, format="json")
     assert response.status_code == 400
     assert "status" in response.json()
+
+
+def test_search_matches_title(api_client, details):
+    response = api_client.get(URL, {"search": "assoc"})
+    assert titles(response) == {"Associate"}
+
+
+def test_ordering_by_title(api_client, details):
+    response = api_client.get(URL, {"include_all_statuses": "true", "ordering": "job_title"})
+    assert [row["job_title"] for row in response.json()["results"]] == ["Associate", "Partner"]
