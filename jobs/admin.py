@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 
 from .models import CareerLink, JobDetail, JobLink, JobListingPage
 
@@ -41,3 +41,13 @@ class JobDetailAdmin(ReadOnlyTimestampsMixin, admin.ModelAdmin):
     list_filter = ("status", "seniority_level")
     search_fields = ("job_title", "firm__name", "practice_area", "city")
     raw_id_fields = ("firm", "job_link", "service_run")
+
+
+@admin.action(description="Reset selected records to pending")
+def reset_to_pending(modeladmin, request, queryset):
+    updated = queryset.update(status="pending")
+    modeladmin.message_user(request, f"{updated} record(s) reset to pending.", messages.SUCCESS)
+
+
+JobLinkAdmin.actions = [reset_to_pending]
+CareerLinkAdmin.actions = [reset_to_pending]
