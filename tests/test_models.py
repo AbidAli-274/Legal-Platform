@@ -1,0 +1,47 @@
+from firms.models import CookieBannerRecord, Firm, Source
+from jobs.models import JobLink, JobListingPage, ProcessingStatus
+from services.models import ServiceRun
+
+
+def test_firm_str_and_default_status(firm):
+    assert str(firm) == "Acme LLP"
+    assert firm.status == Firm.Status.PENDING
+
+
+def test_firm_progress_counts_links(firm):
+    JobLink.objects.create(firm=firm, job_url="https://acme.example/1", status="completed")
+    JobLink.objects.create(firm=firm, job_url="https://acme.example/2", status="failed")
+    JobLink.objects.create(firm=firm, job_url="https://acme.example/3", status="pending")
+    assert firm.get_job_listing_progress() == (3, 2, 1)
+
+
+def test_firm_progress_is_zero_without_links(firm):
+    assert firm.get_job_listing_progress() == (0, 0, 0)
+
+
+def test_source_and_cookie_record_belong_to_firm(firm):
+    Source.objects.create(firm=firm, url="https://acme.example/careers")
+    record = CookieBannerRecord.objects.create(firm=firm, instruction_type="css")
+    assert firm.sources.count() == 1
+    assert record.manual_check_status == CookieBannerRecord.ManualCheckStatus.PENDING
+
+
+def test_update_processing_status_clears_error(firm):
+    page = JobListingPage.objects.create(
+        firm=firm,
+        job_listing_page_link="https://acme.example/jobs",
+        error_message="boom",
+    )
+    page.update_processing_status(ProcessingStatus.COMPLETED)
+    page.refresh_from_db()
+    assert page.processing_status == "completed"
+    assert page.error_message is None
+
+
+def test_service_run_mark_completed(db):
+    run = ServiceRun.objects.create()
+    assert run.completed_at is None
+    run.mark_completed(ServiceRun.Status.FAILED)
+    run.refresh_from_db()
+    assert run.status == "failed"
+    assert run.completed_at is not None
