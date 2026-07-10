@@ -1,9 +1,10 @@
 import logging
 
 from django.db.models import Count
+from django_filters.rest_framework import DjangoFilterBackend
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
-from rest_framework import viewsets
+from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -25,6 +26,9 @@ class JobDetailViewSet(viewsets.ModelViewSet):
     serializer_class = JobDetailListSerializer
     filterset_class = JobDetailFilter
     pagination_class = StandardPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ["job_title", "practice_area", "city", "firm__name"]
+    ordering_fields = ["created_at", "job_title", "city", "practice_area"]
 
     def get_permissions(self):
         if self.action in SAFE_ACTIONS:
