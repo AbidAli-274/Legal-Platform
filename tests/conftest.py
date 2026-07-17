@@ -27,3 +27,17 @@ def admin_client(admin_user):
     token, _ = Token.objects.get_or_create(user=admin_user)
     client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
     return client
+
+
+@pytest.fixture
+def company(db):
+    from crm.models import Company
+
+    return Company.objects.create(name="Globex", industry="Legal tech", size="medium")
+
+
+@pytest.fixture
+def deal(company):
+    from crm.models import Deal
+
+    return Deal.objects.create(title="Platform licence", company=company, amount=10000)
