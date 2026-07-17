@@ -19,6 +19,7 @@ attorney profiles, stores them, and serves them through a documented REST API.
 | `firms/` | Firms, fetched sources and cookie banner records, plus their API |
 | `jobs/` | Career links, listing pages, job links, job details, plus their API |
 | `attorneys/` | Attorney pages and containers |
+| `crm/` | Companies, contacts, deals and activities (see `docs/crm.md`) |
 | `services/` | Celery tasks, scrapers, scheduler endpoints, health check |
 | `test_raw_scrappers/` | Standalone extractor scripts the attorney service builds on |
 | `tests/` | pytest suite |
