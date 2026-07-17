@@ -7,6 +7,8 @@ ENDPOINTS = [
     "/jobs/api/career-links/",
     "/jobs/api/job-listing-pages/",
     "/jobs/api/job-links/",
+    "/crm/api/companies/",
+    "/crm/api/deals/",
 ]
 
 
