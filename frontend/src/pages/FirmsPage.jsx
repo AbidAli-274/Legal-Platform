@@ -1,17 +1,8 @@
 import { useNavigate } from "react-router-dom";
 
 import { firms } from "../api/firms";
-import DataTable from "../components/DataTable";
-import ErrorMessage from "../components/ErrorMessage";
-import FilterBar from "../components/FilterBar";
-import PageHeader from "../components/PageHeader";
-import Pagination from "../components/Pagination";
-import SearchInput from "../components/SearchInput";
-import SelectFilter from "../components/SelectFilter";
-import Spinner from "../components/Spinner";
+import ResourceListPage from "../components/ResourceListPage";
 import StatusBadge from "../components/StatusBadge";
-import { useListState } from "../hooks/useListState";
-import { useResourceList } from "../hooks/useResourceList";
 import { FIRM_STATUSES } from "../lib/choices";
 import { formatDate } from "../lib/format";
 
@@ -32,33 +23,15 @@ const COLUMNS = [
 
 export default function FirmsPage() {
   const navigate = useNavigate();
-  const list = useListState({ status: "" });
-  const { rows, count, loading, error, reload } = useResourceList(firms, list.params);
-
   return (
-    <>
-      <PageHeader title="Firms" subtitle="Law firms being scraped" />
-      <FilterBar>
-        <SearchInput value={list.search} onChange={list.updateSearch} placeholder="Search firms…" />
-        <SelectFilter
-          label="Status"
-          value={list.filters.status}
-          options={FIRM_STATUSES}
-          onChange={(value) => list.updateFilter("status", value)}
-        />
-      </FilterBar>
-      <ErrorMessage error={error} onRetry={reload} />
-      {loading && !rows.length ? (
-        <Spinner />
-      ) : (
-        <DataTable
-          columns={COLUMNS}
-          rows={rows}
-          onRowClick={(row) => navigate(`/firms/${row.id}`)}
-          emptyTitle="No firms yet"
-        />
-      )}
-      <Pagination page={list.page} count={count} onChange={list.setPage} />
-    </>
+    <ResourceListPage
+      title="Firms"
+      subtitle="Law firms being scraped"
+      resource={firms}
+      columns={COLUMNS}
+      filters={[{ name: "status", label: "Status", options: FIRM_STATUSES }]}
+      onRowClick={(row) => navigate(`/firms/${row.id}`)}
+      emptyTitle="No firms yet"
+    />
   );
 }
