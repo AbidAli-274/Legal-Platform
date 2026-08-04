@@ -1,9 +1,11 @@
 from .career_link import CareerLinkViewSet
-from .job_listing_page import JobListingPageViewSet
+from .job_detail import JobDetailViewSet
 from .job_link import JobLinkViewSet
+from .job_listing_page import JobListingPageViewSet
 
 __all__ = [
     "CareerLinkViewSet",
-    "JobListingPageViewSet",
+    "JobDetailViewSet",
     "JobLinkViewSet",
+    "JobListingPageViewSet",
 ]
