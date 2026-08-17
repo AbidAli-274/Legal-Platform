@@ -42,3 +42,48 @@ class CareerLink(models.Model):
 
     def __str__(self):
         return self.career_page_link
+
+
+class JobListingPage(models.Model):
+    """A page that lists a firm's open positions."""
+
+    class Status(models.TextChoices):
+        JOB_LISTED = "job-listed", "Job listed"
+        VISITED = "visited", "Visited"
+        ERROR = "error", "Error"
+
+    firm = models.ForeignKey(
+        "firms.Firm", on_delete=models.CASCADE, related_name="job_listing_pages"
+    )
+    career_link = models.ForeignKey(
+        CareerLink,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="job_listing_pages",
+    )
+    job_listing_page_link = models.URLField(max_length=2048)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.JOB_LISTED, db_index=True
+    )
+    processing_status = models.CharField(
+        max_length=20,
+        choices=ProcessingStatus.choices,
+        default=ProcessingStatus.PENDING,
+        db_index=True,
+    )
+    error_message = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.job_listing_page_link
+
+    def update_processing_status(self, status, error_message=None):
+        """Persist a new processing status, clearing any previous error."""
+        self.processing_status = status
+        self.error_message = error_message
+        self.save(update_fields=["processing_status", "error_message", "updated_at"])
