@@ -126,3 +126,41 @@ class JobLink(models.Model):
 
     def __str__(self):
         return self.job_url
+
+
+class JobDetail(models.Model):
+    """The analysed content of a single job posting."""
+
+    firm = models.ForeignKey(
+        "firms.Firm", on_delete=models.CASCADE, related_name="job_details"
+    )
+    job_link = models.ForeignKey(
+        JobLink,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="job_details",
+    )
+    job_title = models.CharField(max_length=500, null=True, blank=True)
+    seniority_level = models.CharField(max_length=200, null=True, blank=True)
+    practice_area = models.CharField(max_length=200, null=True, blank=True)
+    city = models.CharField(max_length=100, null=True, blank=True)
+    detail = models.TextField(null=True, blank=True)
+    job_description = models.TextField(null=True, blank=True)
+    status = models.CharField(max_length=50, null=True, blank=True, db_index=True)
+    message = models.TextField(null=True, blank=True)
+    service_run = models.ForeignKey(
+        "services.ServiceRun",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="job_details",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.job_title or f"Job detail {self.pk}"
