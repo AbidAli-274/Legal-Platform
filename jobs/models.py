@@ -87,3 +87,42 @@ class JobListingPage(models.Model):
         self.processing_status = status
         self.error_message = error_message
         self.save(update_fields=["processing_status", "error_message", "updated_at"])
+
+
+class JobLink(models.Model):
+    """A link to a single job posting found on a listing page."""
+
+    firm = models.ForeignKey(
+        "firms.Firm", on_delete=models.CASCADE, related_name="job_links"
+    )
+    job_listing_page = models.ForeignKey(
+        JobListingPage,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="job_links",
+    )
+    job_url = models.URLField(max_length=2048)
+    job_container = models.TextField(null=True, blank=True)
+    job_container_hash = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    status = models.CharField(
+        max_length=20,
+        choices=ProcessingStatus.choices,
+        default=ProcessingStatus.PENDING,
+        db_index=True,
+    )
+    service_run = models.ForeignKey(
+        "services.ServiceRun",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="job_links",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.job_url
