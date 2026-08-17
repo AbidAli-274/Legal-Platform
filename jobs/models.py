@@ -1,0 +1,44 @@
+from django.db import models
+from django.utils import timezone
+
+
+class ProcessingStatus(models.TextChoices):
+    """Lifecycle shared by every record the scrapers work through."""
+
+    PENDING = "pending", "Pending"
+    IN_PROGRESS = "in_progress", "In progress"
+    COMPLETED = "completed", "Completed"
+    FAILED = "failed", "Failed"
+    SKIPPED = "skipped", "Skipped"
+
+
+class CareerLink(models.Model):
+    """A firm's careers page."""
+
+    firm = models.ForeignKey(
+        "firms.Firm", on_delete=models.CASCADE, related_name="career_links"
+    )
+    career_page_link = models.URLField(max_length=2048)
+    status = models.CharField(
+        max_length=20,
+        choices=ProcessingStatus.choices,
+        default=ProcessingStatus.PENDING,
+        db_index=True,
+    )
+    error_message = models.TextField(null=True, blank=True)
+    last_attempt = models.DateTimeField(null=True, blank=True)
+    service_run = models.ForeignKey(
+        "services.ServiceRun",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="career_links",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.career_page_link
