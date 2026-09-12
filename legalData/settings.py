@@ -176,6 +176,9 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": LOG_LEVEL},
 }
 
+# Days to keep job links and details before the monthly cleanup deletes them
+JOB_RETENTION_DAYS = int(env("JOB_RETENTION_DAYS", "60"))
+
 # Celery behaviour
 CELERY_TASK_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]

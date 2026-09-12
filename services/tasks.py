@@ -2,6 +2,7 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
+from django.conf import settings
 from django.utils import timezone
 
 from jobs.models import JobDetail, JobLink
@@ -98,7 +99,7 @@ def cleanup_old_jobs(test_minutes=None):
             cutoff_date = timezone.now() - timedelta(minutes=test_minutes)
             logger.info(f"🧪 TEST MODE: Deleting jobs older than {test_minutes} minutes (cutoff: {cutoff_date})")
         else:
-            cutoff_date = timezone.now() - timedelta(days=60)  # 2 months = 60 days
+            cutoff_date = timezone.now() - timedelta(days=settings.JOB_RETENTION_DAYS)
             logger.info(f"PRODUCTION MODE: Deleting jobs older than {cutoff_date}")
 
         # Track deletion statistics
