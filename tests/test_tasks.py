@@ -69,3 +69,10 @@ def test_weekly_services_skips_when_a_run_is_in_progress(db):
         result = tasks.run_weekly_services()
     assert result == {"status": "skipped", "reason": "run_in_progress"}
     scrape.assert_not_called()
+
+
+def test_cleanup_respects_retention_setting(firm, settings):
+    settings.JOB_RETENTION_DAYS = 120
+    detail = make_detail(firm, 90)
+    tasks.cleanup_old_jobs()
+    assert JobDetail.objects.filter(pk=detail.pk).exists()
