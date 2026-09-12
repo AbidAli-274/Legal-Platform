@@ -61,3 +61,11 @@ def test_weekly_services_records_a_run(db):
     run = ServiceRun.objects.get(pk=result["run_id"])
     assert run.status == "completed"
     assert run.job_links_extracted == 2
+
+
+def test_weekly_services_skips_when_a_run_is_in_progress(db):
+    ServiceRun.objects.create()
+    with mock.patch.object(tasks, "scrape_all_job_listing_pages") as scrape:
+        result = tasks.run_weekly_services()
+    assert result == {"status": "skipped", "reason": "run_in_progress"}
+    scrape.assert_not_called()
