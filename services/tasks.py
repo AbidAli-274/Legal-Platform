@@ -159,6 +159,10 @@ def run_weekly_services():
     """Run the weekly pipeline and record the outcome in a ServiceRun."""
     from services.models import ServiceRun
 
+    if ServiceRun.objects.filter(status=ServiceRun.Status.RUNNING).exists():
+        logger.warning("Weekly services skipped: another run is still in progress")
+        return {"status": "skipped", "reason": "run_in_progress"}
+
     run = ServiceRun.objects.create()
     try:
         result = scrape_all_job_listing_pages()
