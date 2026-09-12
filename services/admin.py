@@ -7,6 +7,8 @@ from .models import PaginationRecord, ServiceRun
 class ServiceRunAdmin(admin.ModelAdmin):
     list_display = ("id", "status", "started_at", "completed_at", "error_count")
     list_filter = ("status",)
+    readonly_fields = ("started_at", "completed_at")
+    date_hierarchy = "started_at"
 
 
 @admin.register(PaginationRecord)
