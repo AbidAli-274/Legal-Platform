@@ -5,10 +5,10 @@ from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from core.pagination import StandardPagination
 from jobs.api.filters import JobDetailFilter
 from jobs.api.serializers import JobDetailListSerializer, JobDetailSerializer
 from jobs.models import JobDetail
@@ -19,19 +19,12 @@ logger = logging.getLogger(__name__)
 SAFE_ACTIONS = {"list", "retrieve", "statistics"}
 
 
-class JobDetailPagination(PageNumberPagination):
-    page_size = 20
-    page_size_query_param = "page_size"
-    max_page_size = 100
-    page_query_param = "page"
-
-
 class JobDetailViewSet(viewsets.ModelViewSet):
     """Public read access to analysed jobs; writes need an admin user."""
 
     serializer_class = JobDetailListSerializer
     filterset_class = JobDetailFilter
-    pagination_class = JobDetailPagination
+    pagination_class = StandardPagination
 
     def get_permissions(self):
         if self.action in SAFE_ACTIONS:
