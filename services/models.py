@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils import timezone
 
+from core.models import TimestampedModel
+
 
 class ServiceRun(models.Model):
     """One execution of the weekly scraping pipeline."""
@@ -33,7 +35,7 @@ class ServiceRun(models.Model):
         self.save(update_fields=["status", "completed_at"])
 
 
-class PaginationRecord(models.Model):
+class PaginationRecord(TimestampedModel):
     """Tracks a paginated listing that still has to be walked."""
 
     class Status(models.TextChoices):
@@ -63,8 +65,6 @@ class PaginationRecord(models.Model):
     )
     pages_found = models.PositiveIntegerField(default=0)
     error_message = models.TextField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]

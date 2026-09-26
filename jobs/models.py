@@ -1,5 +1,7 @@
 from django.db import models
 
+from core.models import TimestampedModel
+
 
 class ProcessingStatus(models.TextChoices):
     """Lifecycle shared by every record the scrapers work through."""
@@ -11,7 +13,7 @@ class ProcessingStatus(models.TextChoices):
     SKIPPED = "skipped", "Skipped"
 
 
-class CareerLink(models.Model):
+class CareerLink(TimestampedModel):
     """A firm's careers page."""
 
     firm = models.ForeignKey(
@@ -33,8 +35,6 @@ class CareerLink(models.Model):
         on_delete=models.SET_NULL,
         related_name="career_links",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -43,7 +43,7 @@ class CareerLink(models.Model):
         return self.career_page_link
 
 
-class JobListingPage(models.Model):
+class JobListingPage(TimestampedModel):
     """A page that lists a firm's open positions."""
 
     class Status(models.TextChoices):
@@ -72,8 +72,6 @@ class JobListingPage(models.Model):
         db_index=True,
     )
     error_message = models.TextField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -88,7 +86,7 @@ class JobListingPage(models.Model):
         self.save(update_fields=["processing_status", "error_message", "updated_at"])
 
 
-class JobLink(models.Model):
+class JobLink(TimestampedModel):
     """A link to a single job posting found on a listing page."""
 
     firm = models.ForeignKey(
@@ -117,8 +115,6 @@ class JobLink(models.Model):
         on_delete=models.SET_NULL,
         related_name="job_links",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -127,7 +123,7 @@ class JobLink(models.Model):
         return self.job_url
 
 
-class JobDetail(models.Model):
+class JobDetail(TimestampedModel):
     """The analysed content of a single job posting."""
 
     firm = models.ForeignKey(
@@ -155,8 +151,6 @@ class JobDetail(models.Model):
         on_delete=models.SET_NULL,
         related_name="job_details",
     )
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]

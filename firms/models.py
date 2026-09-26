@@ -1,7 +1,9 @@
 from django.db import models
 
+from core.models import TimestampedModel
 
-class Firm(models.Model):
+
+class Firm(TimestampedModel):
     """A law firm whose website is scraped for jobs and attorneys."""
 
     class Status(models.TextChoices):
@@ -15,8 +17,6 @@ class Firm(models.Model):
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]
@@ -33,14 +33,12 @@ class Firm(models.Model):
         return total, processed, completed
 
 
-class Source(models.Model):
+class Source(TimestampedModel):
     """A page fetched for a firm, with its raw HTML."""
 
     firm = models.ForeignKey(Firm, on_delete=models.CASCADE, related_name="sources")
     url = models.URLField(max_length=2048)
     html = models.TextField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -49,7 +47,7 @@ class Source(models.Model):
         return self.url
 
 
-class CookieBannerRecord(models.Model):
+class CookieBannerRecord(TimestampedModel):
     """How the cookie banner on a firm's site was detected and dismissed."""
 
     class Status(models.TextChoices):
@@ -77,8 +75,6 @@ class CookieBannerRecord(models.Model):
         db_index=True,
     )
     created_by = models.CharField(max_length=100, blank=True, default="system")
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
