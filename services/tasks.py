@@ -152,3 +152,24 @@ def cleanup_old_jobs(test_minutes=None):
             "error_message": str(e),
             "message": "Cleanup of old jobs failed",
         }
+
+
+@shared_task()
+def run_weekly_services():
+    """Run the weekly pipeline and record the outcome in a ServiceRun."""
+    from services.models import ServiceRun
+
+    run = ServiceRun.objects.create()
+    try:
+        result = scrape_all_job_listing_pages()
+        run.job_links_extracted = result.get("success_count", 0)
+        run.error_count = result.get("error_count", 0)
+        run.save(update_fields=["job_links_extracted", "error_count"])
+        run.mark_completed(ServiceRun.Status.COMPLETED)
+    except Exception as exc:
+        logger.error("Weekly services failed: %s", exc, exc_info=True)
+        run.error_message = str(exc)
+        run.save(update_fields=["error_message"])
+        run.mark_completed(ServiceRun.Status.FAILED)
+        raise
+    return {"run_id": run.id, "status": run.status, **result}
