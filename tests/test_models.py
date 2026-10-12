@@ -79,3 +79,14 @@ def test_service_run_duration(db):
     assert run.duration is None
     run.mark_completed()
     assert run.duration is not None and run.duration.total_seconds() >= 0
+
+
+def test_career_link_is_unique_per_firm(firm):
+    import pytest
+    from django.db import IntegrityError, transaction
+
+    from jobs.models import CareerLink
+
+    CareerLink.objects.create(firm=firm, career_page_link="https://acme.example/careers")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        CareerLink.objects.create(firm=firm, career_page_link="https://acme.example/careers")
