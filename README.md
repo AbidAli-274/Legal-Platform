@@ -164,3 +164,11 @@ All weekly services endpoints are documented in the API:
 
 ---
 
+
+## Troubleshooting
+
+- **`DJANGO_SECRET_KEY must be set`**: you set `DJANGO_ENV=production` without a real secret key.
+- **Database connection errors locally**: use `DB_ENGINE=sqlite`, or start Postgres with `docker compose up db`.
+- **Scrapers cannot find Chrome**: install Chromium and its driver, or run through Docker, which includes them.
+- **429 responses**: the API throttles requests; raise `THROTTLE_ANON` or `THROTTLE_USER`.
+- **A weekly run never starts**: a previous run may be stuck. Run `python manage.py reset_stuck_runs`.
