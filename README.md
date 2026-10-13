@@ -1,6 +1,59 @@
 # Legal Data Services
 
-Background services for scraping, job analysis and data maintenance.
+A Django + Celery backend that scrapes law-firm websites for job postings and
+attorney profiles, stores them, and serves them through a documented REST API.
+
+## What it does
+
+- Finds each firm's careers page, job listing pages and individual job links.
+- Analyses every job into title, seniority, practice area and city.
+- Collects attorney cards and profile pages for each firm.
+- Serves public job data and admin-only management endpoints over REST.
+- Runs weekly and monthly maintenance through Celery beat.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `accounts/` | Email-based user model and token login |
+| `firms/` | Firms, fetched sources and cookie banner records, plus their API |
+| `jobs/` | Career links, listing pages, job links, job details, plus their API |
+| `attorneys/` | Attorney pages and containers |
+| `services/` | Celery tasks, scrapers, scheduler endpoints, health check |
+| `test_raw_scrappers/` | Standalone extractor scripts the attorney service builds on |
+| `tests/` | pytest suite |
+
+## Getting started
+
+```bash
+python3.12 -m venv venv && source venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env            # then fill in the values
+DB_ENGINE=sqlite python manage.py migrate
+DB_ENGINE=sqlite python manage.py createsuperuser
+DB_ENGINE=sqlite python manage.py runserver
+```
+
+Run the tests with `pytest`, and format with `black .`.
+With Docker: `docker compose up --build`.
+
+## Configuration
+
+Every setting comes from an environment variable, listed in `.env.example`.
+No secret is stored in the repository. `OPENAI_API_KEY` is required by the
+scrapers that call an LLM.
+
+## API
+
+- Swagger UI: `/swagger/`, ReDoc: `/redoc/`
+- Authenticate with `POST /auth/login/`, then send `Authorization: Token <token>`.
+- Job details are public: `GET /jobs/api/job-details/` (successful jobs by default; add `include_all_statuses=true` for the rest).
+- Everything else under `/firms/api/` and `/jobs/api/` needs a staff user.
+- Health check: `GET /health/`.
+
+More detail: `API_DOCUMENTATION.md`, `firms/README_API.md`, `jobs/README_API.md`.
+
+---
 
 ## 🗑️ Data Cleanup Scheduler
 
