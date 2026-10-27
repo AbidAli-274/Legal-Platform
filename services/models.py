@@ -31,3 +31,43 @@ class ServiceRun(models.Model):
         self.status = status
         self.completed_at = timezone.now()
         self.save(update_fields=["status", "completed_at"])
+
+
+class PaginationRecord(models.Model):
+    """Tracks a paginated listing that still has to be walked."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        IN_PROGRESS = "in_progress", "In progress"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
+    content_type = models.CharField(max_length=50, db_index=True)
+    url = models.URLField(max_length=2048)
+    firm = models.ForeignKey(
+        "firms.Firm",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="pagination_records",
+    )
+    job_listing_page = models.ForeignKey(
+        "jobs.JobListingPage",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="pagination_records",
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    pages_found = models.PositiveIntegerField(default=0)
+    error_message = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.content_type}: {self.url}"
