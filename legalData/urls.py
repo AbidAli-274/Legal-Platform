@@ -5,6 +5,8 @@ from drf_yasg import openapi
 from drf_yasg.views import get_schema_view
 from rest_framework import permissions
 
+from services.health import health
+
 schema_view = get_schema_view(
     openapi.Info(
         title="Legal Data API",
@@ -17,6 +19,7 @@ schema_view = get_schema_view(
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("health/", health, name="health"),
     path("auth/", include("accounts.urls")),
     path("firms/", include("firms.urls")),
     path("jobs/", include("jobs.urls")),
