@@ -45,3 +45,9 @@ def test_service_run_mark_completed(db):
     run.refresh_from_db()
     assert run.status == "failed"
     assert run.completed_at is not None
+
+
+def test_firm_domain_is_normalised_on_save(db):
+    firm = Firm.objects.create(name="Beta", domain="HTTPS://www.Beta.example/careers")
+    assert firm.domain == "beta.example"
+    assert firm.website_url == "https://beta.example"
