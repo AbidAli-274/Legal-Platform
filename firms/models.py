@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Count, Q
 
 from core.models import TimestampedModel
 from core.utils import normalize_domain
@@ -36,11 +37,12 @@ class Firm(TimestampedModel):
 
     def get_job_listing_progress(self):
         """Return ``(total, processed, completed)`` counts of this firm's job links."""
-        links = self.job_links.all()
-        total = links.count()
-        completed = links.filter(status="completed").count()
-        processed = links.filter(status__in=["completed", "failed", "skipped"]).count()
-        return total, processed, completed
+        counts = self.job_links.aggregate(
+            total=Count("id"),
+            completed=Count("id", filter=Q(status="completed")),
+            processed=Count("id", filter=Q(status__in=["completed", "failed", "skipped"])),
+        )
+        return counts["total"], counts["processed"], counts["completed"]
 
 
 class Source(TimestampedModel):
