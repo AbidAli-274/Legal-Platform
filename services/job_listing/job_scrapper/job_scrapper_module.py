@@ -1855,7 +1855,7 @@ def scrape_job_listing_page_to_model(job_listing_page):
     driver = setup_driver()
     try:
         # Step 1: Accept cookies if needed
-        domain = firm.domain if hasattr(firm, 'domain') else None
+        domain = firm.website_url if hasattr(firm, 'website_url') else None
         if domain:
             logger.info(f"Handling cookies for domain: {domain}")
             driver.get(domain)
