@@ -1,6 +1,7 @@
 from django.db import models
 
 from core.models import TimestampedModel
+from core.utils import content_hash
 
 
 class AttorneyPage(TimestampedModel):
@@ -43,3 +44,8 @@ class AttorneyContainer(TimestampedModel):
 
     def __str__(self):
         return self.extracted_name or f"Attorney container {self.pk}"
+
+    def save(self, *args, **kwargs):
+        if self.html_snippet and not self.html_snippet_hash:
+            self.html_snippet_hash = content_hash(self.html_snippet)
+        super().save(*args, **kwargs)
