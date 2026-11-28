@@ -1,6 +1,7 @@
 from django.db import models
 
 from core.models import TimestampedModel
+from core.utils import content_hash
 
 
 class ProcessingStatus(models.TextChoices):
@@ -121,6 +122,11 @@ class JobLink(TimestampedModel):
 
     def __str__(self):
         return self.job_url
+
+    def save(self, *args, **kwargs):
+        if self.job_container and not self.job_container_hash:
+            self.job_container_hash = content_hash(self.job_container)
+        super().save(*args, **kwargs)
 
 
 class JobDetail(TimestampedModel):
