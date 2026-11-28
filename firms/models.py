@@ -1,6 +1,7 @@
 from django.db import models
 
 from core.models import TimestampedModel
+from core.utils import normalize_domain
 
 
 class Firm(TimestampedModel):
@@ -23,6 +24,15 @@ class Firm(TimestampedModel):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        self.domain = normalize_domain(self.domain) or self.domain
+        super().save(*args, **kwargs)
+
+    @property
+    def website_url(self):
+        """The firm's site as a URL a browser can open."""
+        return f"https://{self.domain}"
 
     def get_job_listing_progress(self):
         """Return ``(total, processed, completed)`` counts of this firm's job links."""
