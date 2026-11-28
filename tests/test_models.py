@@ -51,3 +51,13 @@ def test_firm_domain_is_normalised_on_save(db):
     firm = Firm.objects.create(name="Beta", domain="HTTPS://www.Beta.example/careers")
     assert firm.domain == "beta.example"
     assert firm.website_url == "https://beta.example"
+
+
+def test_job_link_hash_is_filled_from_container(firm):
+    link = JobLink.objects.create(
+        firm=firm, job_url="https://acme.example/4", job_container="<li>  Associate  </li>"
+    )
+    same = JobLink.objects.create(
+        firm=firm, job_url="https://acme.example/5", job_container="<li> Associate </li>"
+    )
+    assert link.job_container_hash == same.job_container_hash != ""
