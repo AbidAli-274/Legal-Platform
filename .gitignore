@@ -9,3 +9,6 @@ logs/
 staticfiles/
 celerybeat-schedule*
 .DS_Store
+
+# Personal Claude Code settings
+.claude/settings.local.json
