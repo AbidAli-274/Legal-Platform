@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Company, Contact, Deal, DealStageChange, Tag
+from .models import Activity, Company, Contact, Deal, DealStageChange, Tag
 
 
 @admin.register(Tag)
@@ -45,3 +45,13 @@ class DealAdmin(admin.ModelAdmin):
     readonly_fields = ("closed_at", "created_at", "updated_at")
     date_hierarchy = "created_at"
     inlines = [DealStageChangeInline]
+
+
+@admin.register(Activity)
+class ActivityAdmin(admin.ModelAdmin):
+    list_display = ("subject", "kind", "company", "contact", "deal", "due_at", "completed_at")
+    list_filter = ("kind",)
+    search_fields = ("subject", "body")
+    raw_id_fields = ("company", "contact", "deal", "owner")
+    readonly_fields = ("created_at", "updated_at")
+    date_hierarchy = "created_at"
