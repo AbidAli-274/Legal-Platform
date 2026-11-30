@@ -31,3 +31,41 @@ def test_allows_the_example_file_and_normal_code():
 def test_ignores_malformed_input():
     result = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True)
     assert result.returncode == 0
+
+
+BASH_HOOK = HOOK.parent / "block_dangerous_bash.py"
+
+
+def bash(command):
+    return subprocess.run(
+        [sys.executable, str(BASH_HOOK)],
+        input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_bash_hook_blocks_dangerous_commands():
+    for command in (
+        "git push origin main",
+        "git reset --hard HEAD~3",
+        "git rebase -i HEAD~5",
+        "GIT_COMMITTER_DATE=2020-01-01 git commit -m x",
+        "git commit --amend --date 2020-01-01",
+        "rm -rf /tmp/x",
+        "python manage.py flush",
+        "cat .env",
+    ):
+        assert bash(command).returncode == 2, command
+
+
+def test_bash_hook_allows_everyday_commands():
+    for command in (
+        "pytest -q",
+        "git status",
+        "git diff --stat",
+        "git commit -m 'feat: x'",
+        "cat .env.example",
+        "npm test",
+    ):
+        assert bash(command).returncode == 0, command
