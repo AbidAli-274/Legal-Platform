@@ -21,3 +21,7 @@ pre-commit install
 1. Derive from `core.models.TimestampedModel` unless the table needs different timestamps.
 2. Register it in the app's `admin.py`.
 3. Create the migration with `python manage.py makemigrations` and commit it with the model.
+
+## Working with AI agents
+
+Agents follow `CLAUDE.md`. Run `make agents-check` after changing anything under `.claude/`.

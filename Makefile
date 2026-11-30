@@ -17,3 +17,6 @@ migrate:
 
 run:
 	python manage.py runserver
+
+agents-check:
+	python scripts/validate_agent_config.py
