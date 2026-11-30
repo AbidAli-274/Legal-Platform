@@ -1,4 +1,4 @@
-.PHONY: install test format lint migrate run
+.PHONY: install test format lint migrate run frontend-install frontend-test frontend-dev frontend-build
 
 install:
 	pip install -r requirements-dev.txt
@@ -18,5 +18,4 @@ migrate:
 run:
 	python manage.py runserver
 
-agents-check:
-	python scripts/validate_agent_config.py
+

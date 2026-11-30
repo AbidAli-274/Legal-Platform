@@ -13,7 +13,6 @@
 
 - CRM app: companies, contacts, deals with a stage pipeline and history, activities and tags, with an admin-only API (see `docs/crm.md`).
 
-- Agent setup: `CLAUDE.md`, shared permissions, safety hooks, 18 subagents, 12 slash commands, 6 skills and a validator (see `docs/agents.md`).
 
 ### Changed
 - Firm domains are stored normalised; scrapers open `Firm.website_url`.
