@@ -69,3 +69,10 @@ def test_bash_hook_allows_everyday_commands():
         "npm test",
     ):
         assert bash(command).returncode == 0, command
+
+
+def test_session_context_reports_the_branch():
+    script = HOOK.parent / "session_context.py"
+    result = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, cwd=HOOK.parent.parent.parent)
+    assert result.returncode == 0
+    assert result.stdout.startswith("Branch:")
