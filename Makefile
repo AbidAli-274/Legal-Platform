@@ -18,14 +18,4 @@ migrate:
 run:
 	python manage.py runserver
 
-frontend-install:
-	cd frontend && npm install
 
-frontend-test:
-	cd frontend && npm test
-
-frontend-dev:
-	cd frontend && npm run dev
-
-frontend-build:
-	cd frontend && npm run build

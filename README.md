@@ -22,8 +22,7 @@ attorney profiles, stores them, and serves them through a documented REST API.
 | `crm/` | Companies, contacts, deals and activities (see `docs/crm.md`) |
 | `services/` | Celery tasks, scrapers, scheduler endpoints, health check |
 | `test_raw_scrappers/` | Standalone extractor scripts the attorney service builds on |
-| `frontend/` | React single-page app (see `frontend/README.md`) |
-| `tests/` | pytest suite |
+
 
 ## Getting started
 

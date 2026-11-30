@@ -13,7 +13,6 @@
 
 - CRM app: companies, contacts, deals with a stage pipeline and history, activities and tags, with an admin-only API (see `docs/crm.md`).
 
-- React frontend: dashboard, job search, firms, CRM pipeline board, activities and services, with Docker and CI support.
 
 ### Changed
 - Firm domains are stored normalised; scrapers open `Firm.website_url`.

@@ -63,23 +63,4 @@
 .toast { padding: 0.65rem 1rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); cursor: pointer; }
 .toast-success { border-left: 4px solid var(--success); }
 .toast-error { border-left: 4px solid var(--danger); }
-.filter-bar { flex-wrap: wrap; align-items: flex-end; margin-bottom: 1rem; gap: 0.75rem; }
-.detail-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.9rem 1.5rem; margin: 0; }
-.detail-item dt { font-size: 0.8rem; margin-bottom: 0.15rem; }
-.detail-item dd { margin: 0; overflow-wrap: anywhere; }
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
-.tab { background: none; border: none; padding: 0.6rem 1rem; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; font: inherit; }
-.tab.active { color: var(--primary); border-bottom-color: var(--primary); }
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
-.stat-value { font-size: 1.8rem; font-weight: 700; margin: 0.2rem 0; }
-.stat-label, .stat-hint { font-size: 0.82rem; }
-.stat-success .stat-value { color: var(--success); }
-.stat-danger .stat-value { color: var(--danger); }
-.pre-wrap { white-space: pre-wrap; }
-.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 1rem; overflow-x: auto; padding-bottom: 1rem; }
-.board-column { background: color-mix(in srgb, var(--border) 35%, transparent); border-radius: var(--radius); padding: 0.75rem; min-height: 220px; }
-.board-column h3 { margin: 0 0 0.6rem; font-size: 0.95rem; }
-.board-card { margin-bottom: 0.6rem; padding: 0.7rem; cursor: grab; }
-.history { list-style: none; padding: 0; } .history li { padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
-.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
-.json { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; overflow: auto; max-height: 260px; font-size: 0.82rem; }
+

@@ -16,6 +16,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: black --check .
+      - run: python scripts/validate_agent_config.py
       - run: python manage.py makemigrations --check --dry-run
         env:
           DB_ENGINE: sqlite
