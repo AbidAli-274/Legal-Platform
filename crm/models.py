@@ -84,3 +84,65 @@ class Contact(TimestampedModel):
 
     def __str__(self):
         return self.full_name
+
+
+class Deal(TimestampedModel):
+    """A sales opportunity moving through the pipeline."""
+
+    class Stage(models.TextChoices):
+        LEAD = "lead", "Lead"
+        QUALIFIED = "qualified", "Qualified"
+        PROPOSAL = "proposal", "Proposal"
+        NEGOTIATION = "negotiation", "Negotiation"
+        WON = "won", "Won"
+        LOST = "lost", "Lost"
+
+    # Likelihood of closing at each stage, used for the weighted pipeline value.
+    PROBABILITY = {
+        Stage.LEAD: 10,
+        Stage.QUALIFIED: 25,
+        Stage.PROPOSAL: 50,
+        Stage.NEGOTIATION: 75,
+        Stage.WON: 100,
+        Stage.LOST: 0,
+    }
+    CLOSED_STAGES = (Stage.WON, Stage.LOST)
+
+    title = models.CharField(max_length=255)
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="deals")
+    contact = models.ForeignKey(
+        Contact, null=True, blank=True, on_delete=models.SET_NULL, related_name="deals"
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, default="USD")
+    stage = models.CharField(
+        max_length=20, choices=Stage.choices, default=Stage.LEAD, db_index=True
+    )
+    expected_close_date = models.DateField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="owned_deals",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["company", "stage"], name="deal_company_stage_idx")]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def probability(self):
+        return self.PROBABILITY[self.stage]
+
+    @property
+    def weighted_amount(self):
+        return self.amount * self.probability / 100
+
+    @property
+    def is_open(self):
+        return self.stage not in self.CLOSED_STAGES
