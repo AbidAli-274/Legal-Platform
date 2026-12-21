@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from core.models import TimestampedModel
 
@@ -134,6 +135,24 @@ class Deal(TimestampedModel):
 
     def __str__(self):
         return self.title
+
+    def move_to(self, stage, user=None, note=""):
+        """Move the deal to ``stage``, recording history and the close time.
+
+        Returns the new ``DealStageChange``, or ``None`` if the stage is unchanged.
+        """
+        if stage not in self.Stage.values:
+            raise ValueError(f"Unknown stage: {stage}")
+        if stage == self.stage:
+            return None
+        change = DealStageChange(
+            deal=self, from_stage=self.stage, to_stage=stage, changed_by=user, note=note
+        )
+        self.stage = stage
+        self.closed_at = timezone.now() if stage in self.CLOSED_STAGES else None
+        self.save(update_fields=["stage", "closed_at", "updated_at"])
+        change.save()
+        return change
 
     @property
     def probability(self):
