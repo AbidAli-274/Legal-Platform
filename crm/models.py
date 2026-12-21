@@ -146,3 +146,26 @@ class Deal(TimestampedModel):
     @property
     def is_open(self):
         return self.stage not in self.CLOSED_STAGES
+
+
+class DealStageChange(models.Model):
+    """One entry in a deal's stage history."""
+
+    deal = models.ForeignKey(Deal, on_delete=models.CASCADE, related_name="stage_changes")
+    from_stage = models.CharField(max_length=20, choices=Deal.Stage.choices)
+    to_stage = models.CharField(max_length=20, choices=Deal.Stage.choices)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="deal_stage_changes",
+    )
+    note = models.CharField(max_length=255, blank=True, default="")
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-changed_at", "-id"]
+
+    def __str__(self):
+        return f"{self.deal_id}: {self.from_stage} -> {self.to_stage}"
