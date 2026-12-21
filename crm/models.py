@@ -188,3 +188,53 @@ class DealStageChange(models.Model):
 
     def __str__(self):
         return f"{self.deal_id}: {self.from_stage} -> {self.to_stage}"
+
+
+class Activity(TimestampedModel):
+    """A call, email, meeting, note or task tied to a company, contact or deal."""
+
+    class Kind(models.TextChoices):
+        CALL = "call", "Call"
+        EMAIL = "email", "Email"
+        MEETING = "meeting", "Meeting"
+        NOTE = "note", "Note"
+        TASK = "task", "Task"
+
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.NOTE, db_index=True)
+    subject = models.CharField(max_length=255)
+    body = models.TextField(blank=True, default="")
+    company = models.ForeignKey(
+        Company, null=True, blank=True, on_delete=models.CASCADE, related_name="activities"
+    )
+    contact = models.ForeignKey(
+        Contact, null=True, blank=True, on_delete=models.CASCADE, related_name="activities"
+    )
+    deal = models.ForeignKey(
+        Deal, null=True, blank=True, on_delete=models.CASCADE, related_name="activities"
+    )
+    due_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="activities",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name_plural = "activities"
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.subject}"
+
+    @property
+    def is_completed(self):
+        return self.completed_at is not None
+
+    def complete(self):
+        """Mark the activity done (idempotent)."""
+        if self.completed_at is None:
+            self.completed_at = timezone.now()
+            self.save(update_fields=["completed_at", "updated_at"])
