@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "jobs",
     "services",
     "attorneys",
+    "crm",
 ]
 
 MIDDLEWARE = [
